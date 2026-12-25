@@ -14,6 +14,8 @@
 ```powershell
 node --check index.js                      # 宿主语法
 node --check client.js                     # 客户端语法
+npm run lint                               # ESLint（flat config）
+npm run format:check                       # Prettier 格式检查（npm run format 可自动修）
 dsh plugin --profile web add "<本目录>"     # 安装（link: 形式）
 ```
 
@@ -26,7 +28,7 @@ dsh plugin --profile web add "<本目录>"     # 安装（link: 形式）
 - 换行守卫：`python tools/check-repo-eol.py`（查仓库 blob 与工作区副本是否都是 LF），
   `python tools/check-repo-eol.py --fix` 把工作区副本转回 LF。**在 PowerShell 里改完文件必跑** ——
   `WriteAllLines` / `Set-Content` 写的是 CRLF，会让 `git status` 报 M 而 `git diff` 是空的。
-- 检查选择：文档改动 → 链接校验 + 换行校验；代码改动 → `node --check` + 对应接口自测；样式改动 → 外加 `check-css-usage`。
+- 检查选择：文档改动 → 链接校验 + 换行校验；代码改动 → `node --check` + `npm run lint` + 对应接口自测；样式改动 → 外加 `check-css-usage`。
 - CI：`.github/workflows/check.yml` 每次推送与 PR 跑上面全部检查，命令与本节一致。
 
 ## 验证快照
@@ -60,11 +62,11 @@ CI：`.github/workflows/check.yml`，每次推送与 PR 跑语法、样式自检
   导致弹层宽 264px、内容实需 285px，标签被截断）；实测修后宽 334px、9 个选项无一截断。
   宽度按选项集指纹缓存，滚动时 `getBoundingClientRect` 调用从 1+N 次降到 2 次。
 - `node tools/check-css-usage.mjs` exit 0：74 个类，0 死规则、0 未定义类。
+- 2026-12-25：ESLint（flat config）+ Prettier + pre-commit 接入；`npm run lint` 与 `npm run format:check` 均 exit 0。ESLint 顺带查出 `askOnceForSession` 引用了不在作用域的 `registry`（已修，见本日 commit）。
 
 ## 待办
 
 - [ ] 拆 `client.js`（4453 行，单文件零构建）需引入构建链，与「浏览器直接加载单文件」契约冲突，待决。
-- [ ] L3 工具链（ESLint / Prettier / pre-commit）尚未接入；当前零依赖无 lint 配置。CI 已接入，只跑既有校验脚本。
 - [ ] 链接校验需排除 `*research*`（外部包 README 原文，链接指向它们自己的仓库；该目录已排除出版本库，本机仍保留）。
 
 ## 活跃坑

@@ -16,11 +16,11 @@
 子会话是同进程里的一等 Agent，创建完成发 `agent/created`，步骤发请求前走 `agent/request` waterfall。
 插件在该子 Agent **自己的 ctx** 上挂监听：
 
-| 事件 | 作用 |
-|---|---|
-| `agent/created` | 决定该子会话用哪条路由，然后安装监听 |
-| `system-prompt/assemble` | 改写 `{{model}}` 变量，使自我认知与实际路由一致 |
-| `agent/request` | 改写真实请求的 `provider` / `model` / `reasoningEffort` |
+| 事件                     | 作用                                                    |
+| ------------------------ | ------------------------------------------------------- |
+| `agent/created`          | 决定该子会话用哪条路由，然后安装监听                    |
+| `system-prompt/assemble` | 改写 `{{model}}` 变量，使自我认知与实际路由一致         |
+| `agent/request`          | 改写真实请求的 `provider` / `model` / `reasoningEffort` |
 
 两个关键事实：
 
@@ -64,36 +64,36 @@ pi-ai 的取值是 `resolveReasoningLevel(model, options.reasoningEffort ?? prof
 
 两处来源，**文件优先**：
 
-| 来源 | 位置 | 生效方式 |
-|---|---|---|
-| patch | `cordis.patch.yml` 本插件那一行的 `config` | 首次默认值；改动会重建 fiber |
-| 设置文件 | `$DSH_HOME/storages/dsh-switchboard/rules.json` | 改动即时生效，不重建 fiber |
+| 来源     | 位置                                            | 生效方式                     |
+| -------- | ----------------------------------------------- | ---------------------------- |
+| patch    | `cordis.patch.yml` 本插件那一行的 `config`      | 首次默认值；改动会重建 fiber |
+| 设置文件 | `$DSH_HOME/storages/dsh-switchboard/rules.json` | 改动即时生效，不重建 fiber   |
 
 字段：
 
-| 字段 | 类型 | 默认 | 含义 |
-|---|---|---|---|
-| `enabled` | boolean | `true` | 总开关；关闭后一律继承 |
-| `rules` | array | `[]` | 规则表，见下 |
-| `members` | object | `{}` | 点名表，值为路由对象；键为队友名或 `#<childId>` |
-| `sessions` | object | `{}` | 本对话默认，键为 Lead 会话 id，值为路由对象 |
-| `asked` | object | `{}` | 已询问过的会话，值为时间戳字符串 |
-| `defaultRoute` | object \| null | `null` | 未命中时使用的路由 |
-| `askOnFirst` | boolean | `true` | 首次派活时是否询问 |
-| `maxDepth` | integer | `1` | 生效的最大委派深度 |
-| `applyToFork` | boolean | `false` | 是否也作用于 fork 出来的子会话 |
+| 字段           | 类型           | 默认    | 含义                                            |
+| -------------- | -------------- | ------- | ----------------------------------------------- |
+| `enabled`      | boolean        | `true`  | 总开关；关闭后一律继承                          |
+| `rules`        | array          | `[]`    | 规则表，见下                                    |
+| `members`      | object         | `{}`    | 点名表，值为路由对象；键为队友名或 `#<childId>` |
+| `sessions`     | object         | `{}`    | 本对话默认，键为 Lead 会话 id，值为路由对象     |
+| `asked`        | object         | `{}`    | 已询问过的会话，值为时间戳字符串                |
+| `defaultRoute` | object \| null | `null`  | 未命中时使用的路由                              |
+| `askOnFirst`   | boolean        | `true`  | 首次派活时是否询问                              |
+| `maxDepth`     | integer        | `1`     | 生效的最大委派深度                              |
+| `applyToFork`  | boolean        | `false` | 是否也作用于 fork 出来的子会话                  |
 
 `sessions` / `asked` **只从设置文件读**（patch 不提供这两项），因为它们是运行时产物，
 不是配置项：一个由「首次派活询问」写入，一个随 `/session` 变更。
 
 单条规则：
 
-| 字段 | 类型 | 含义 |
-|---|---|---|
-| `match` | string | 匹配词，子串、不区分大小写 |
-| `provider` | string | 渠道 id |
-| `model` | string | 模型 id |
-| `reasoningEffort` | string | 可选；留空则由适配器挑 |
+| 字段              | 类型   | 含义                       |
+| ----------------- | ------ | -------------------------- |
+| `match`           | string | 匹配词，子串、不区分大小写 |
+| `provider`        | string | 渠道 id                    |
+| `model`           | string | 模型 id                    |
+| `reasoningEffort` | string | 可选；留空则由适配器挑     |
 
 路由对象：`{ provider, model, reasoningEffort? }`。
 
@@ -122,17 +122,17 @@ pi-ai 的取值是 `resolveReasoningLevel(model, options.reasoningEffort ?? prof
 
 界面通过宿主注册的路由读写，全部挂在 `/api/v1/switchboard/` 下，共 9 个端点。
 
-| 方法 | 路径 | 请求 | 说明 |
-|---|---|---|---|
-| GET | `/state` | — | 有效设置 + provider/model 目录（含每模型档位）+ `lastErrors` |
-| POST | `/rules` | 7 字段子集 | 只覆盖这 7 个键，其余原样保留；`null` 仅对 `rules`/`members`/`defaultRoute` 清空。`sessions` / `asked` 不归这里，传了静默忽略。响应带 `lastErrors` |
-| GET | `/recent` | — | 委派记录**与**操作记录混排，取尾部 20 条（`limit` 默认 20）、最新在前。见下 |
-| GET | `/simulate` | `?lead=&name=&label=&childId=` | 规则试算：预览这次派活会命中哪一层。未命中返回 200 + `route: null`。见「[规则试算](#规则试算simulate)」 |
-| GET | `/members?lead=` | — | 该 Lead 下的成员 + 各自路由；`settings` 里含 `enabled`、`sessionRoute`、`asked`（布尔：本对话是否已问过）；响应带 `lastErrors` |
-| POST | `/member` | `{name\|childId, route\|null}` | 校验后落盘，并对存活 Agent 立即生效。`route` 非 `null` 但形状非法 → 400 `需要 provider 和 model`，不静默清点名 |
-| POST | `/spawn` | `{lead, kind, name?, description, prompt, route}` | 创建成员并指定模型 |
-| POST | `/bulk` | `{lead, route\|null, scope}` | 把本对话全部成员换成同一模型 |
-| POST | `/session` | `{lead, route\|null}` | 读写本对话默认；`null` 连同 `asked` 一起清 |
+| 方法 | 路径             | 请求                                              | 说明                                                                                                                                               |
+| ---- | ---------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET  | `/state`         | —                                                 | 有效设置 + provider/model 目录（含每模型档位）+ `lastErrors`                                                                                       |
+| POST | `/rules`         | 7 字段子集                                        | 只覆盖这 7 个键，其余原样保留；`null` 仅对 `rules`/`members`/`defaultRoute` 清空。`sessions` / `asked` 不归这里，传了静默忽略。响应带 `lastErrors` |
+| GET  | `/recent`        | —                                                 | 委派记录**与**操作记录混排，取尾部 20 条（`limit` 默认 20）、最新在前。见下                                                                        |
+| GET  | `/simulate`      | `?lead=&name=&label=&childId=`                    | 规则试算：预览这次派活会命中哪一层。未命中返回 200 + `route: null`。见「[规则试算](#规则试算simulate)」                                            |
+| GET  | `/members?lead=` | —                                                 | 该 Lead 下的成员 + 各自路由；`settings` 里含 `enabled`、`sessionRoute`、`asked`（布尔：本对话是否已问过）；响应带 `lastErrors`                     |
+| POST | `/member`        | `{name\|childId, route\|null}`                    | 校验后落盘，并对存活 Agent 立即生效。`route` 非 `null` 但形状非法 → 400 `需要 provider 和 model`，不静默清点名                                     |
+| POST | `/spawn`         | `{lead, kind, name?, description, prompt, route}` | 创建成员并指定模型                                                                                                                                 |
+| POST | `/bulk`          | `{lead, route\|null, scope}`                      | 把本对话全部成员换成同一模型                                                                                                                       |
+| POST | `/session`       | `{lead, route\|null}`                             | 读写本对话默认；`null` 连同 `asked` 一起清                                                                                                         |
 
 `/recent` 的两类记录：
 
@@ -150,9 +150,9 @@ pi-ai 的取值是 `resolveReasoningLevel(model, options.reasoningEffort ?? prof
 
 两条创建路径用的是不同的官方接口，模型注入方式不同：
 
-| 类型 | 官方接口 | 模型怎么进去 |
-|---|---|---|
-| 队友 | `agentTeams.spawnTeammate()` | 只收 provider 名字，不接 `agentOptions`；先写点名表，`agent/created` 再按名字安装 |
+| 类型     | 官方接口                      | 模型怎么进去                                                                      |
+| -------- | ----------------------------- | --------------------------------------------------------------------------------- |
+| 队友     | `agentTeams.spawnTeammate()`  | 只收 provider 名字，不接 `agentOptions`；先写点名表，`agent/created` 再按名字安装 |
 | 子智能体 | `subagents.startActivation()` | `request.agentOptions` 是官方字段，随请求传下；`subagent/descriptor` 记录真实路由 |
 
 两者都要求传入非 undefined 的 `AbortSignal`（内部调用 `throwIfAborted`）。
@@ -225,11 +225,11 @@ pi-ai 的取值是 `resolveReasoningLevel(model, options.reasoningEffort ?? prof
 
 ## 生效时机
 
-| 成员状态 | 何时用新模型 | 依据 |
-|---|---|---|
-| 运行中 | 本轮后续 step | `prepareRequest()` 每步读 `agent.options` |
-| 空闲驻留 | 下一次请求 | Agent 仍在，options 仍被读取 |
-| 已回收 | 下次被唤醒 | 唤醒重走 `agent/created`，按点名表重装 |
+| 成员状态 | 何时用新模型  | 依据                                      |
+| -------- | ------------- | ----------------------------------------- |
+| 运行中   | 本轮后续 step | `prepareRequest()` 每步读 `agent.options` |
+| 空闲驻留 | 下一次请求    | Agent 仍在，options 仍被读取              |
+| 已回收   | 下次被唤醒    | 唤醒重走 `agent/created`，按点名表重装    |
 
 需要重启 DSH 的两种情形：首次安装，或改动 `package.json` 的 `dsh.client` 段。
 其余情况：宿主侧 `dsh_hot_reload`，客户端侧 HMR。
@@ -250,9 +250,9 @@ pi-ai 的取值是 `resolveReasoningLevel(model, options.reasoningEffort ?? prof
 
 ## 文档网络
 
-| 层 | 位置 |
-|---|---|
-| 维护索引（自动注入） | [AGENTS.md](../AGENTS.md) |
-| 用户门面 | [README.md](../README.md) |
-| 脚本手册 | [tools/README.md](../tools/README.md) |
-| 决策与依据 | [.agents/notes/](../.agents/notes/) |
+| 层                   | 位置                                  |
+| -------------------- | ------------------------------------- |
+| 维护索引（自动注入） | [AGENTS.md](../AGENTS.md)             |
+| 用户门面             | [README.md](../README.md)             |
+| 脚本手册             | [tools/README.md](../tools/README.md) |
+| 决策与依据           | [.agents/notes/](../.agents/notes/)   |

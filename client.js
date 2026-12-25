@@ -25,34 +25,34 @@
 window.__ModuleLoader__.load({
   id: 'dsh-switchboard',
   factory: (require) => {
-    var module = { exports: {} };
-    var exports = module.exports;
+    var module = { exports: {} }
+    var exports = module.exports
 
-    const React = require('react');
-    const h = React.createElement;
+    const React = require('react')
+    const h = React.createElement
 
-    const SLOT_NAME = 'plugins.bundle.config';
-    const SLOT_KEY = 'dsh-switchboard';
+    const SLOT_NAME = 'plugins.bundle.config'
+    const SLOT_KEY = 'dsh-switchboard'
 
     /** 对话头部操作区的插槽：这里是「点成员换模型」的主入口。 */
-    const HEADER_SLOT = 'conversation.session.header.actions';
-    const PICKER_ID = 'switchboard-picker';
+    const HEADER_SLOT = 'conversation.session.header.actions'
+    const PICKER_ID = 'switchboard-picker'
 
-    const STATE_PATH = '/api/v1/switchboard/state';
-    const RULES_PATH = '/api/v1/switchboard/rules';
-    const RECENT_PATH = '/api/v1/switchboard/recent';
-    const MEMBERS_PATH = '/api/v1/switchboard/members';
-    const MEMBER_SET_PATH = '/api/v1/switchboard/member';
-    const SESSION_PATH = '/api/v1/switchboard/session';
-    const SPAWN_PATH = '/api/v1/switchboard/spawn';
-    const BULK_PATH = '/api/v1/switchboard/bulk';
-    const SIMULATE_PATH = '/api/v1/switchboard/simulate';
+    const STATE_PATH = '/api/v1/switchboard/state'
+    const RULES_PATH = '/api/v1/switchboard/rules'
+    const RECENT_PATH = '/api/v1/switchboard/recent'
+    const MEMBERS_PATH = '/api/v1/switchboard/members'
+    const MEMBER_SET_PATH = '/api/v1/switchboard/member'
+    const SESSION_PATH = '/api/v1/switchboard/session'
+    const SPAWN_PATH = '/api/v1/switchboard/spawn'
+    const BULK_PATH = '/api/v1/switchboard/bulk'
+    const SIMULATE_PATH = '/api/v1/switchboard/simulate'
 
     /** 队友名的合法形状，和宿主侧同一条正则（lower-kebab-case）。 */
-    const TEAMMATE_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+    const TEAMMATE_NAME_RE = /^[a-z0-9][a-z0-9-]*$/
 
     /** 批量应用后的撤销窗口长度（毫秒）。 */
-    const BULK_UNDO_MS = 5000;
+    const BULK_UNDO_MS = 5000
 
     /**
      * 跨面板 toast：挂在框架级 `shell.overlay`（`dsh-client-ui-layout` 声明的
@@ -64,69 +64,69 @@ window.__ModuleLoader__.load({
      * 万一某个版本里这个槽没被声明：`slots.inject` 的回调根本不会跑，toast 静默失效，
      * 面板内提示照常 —— 不会抛错。
      */
-    const TOAST_SLOT = 'shell.overlay';
-    const TOAST_ID = 'switchboard-toast';
-    const TOAST_LIMIT = 3;
-    const TOAST_DEDUPE_MS = 1500;
-    const TOAST_OK_MS = 3000;
+    const TOAST_SLOT = 'shell.overlay'
+    const TOAST_ID = 'switchboard-toast'
+    const TOAST_LIMIT = 3
+    const TOAST_DEDUPE_MS = 1500
+    const TOAST_OK_MS = 3000
 
     /** 最近使用过的模型：`["provider\0model", ...]`，最多 5 条，LRU。 */
-    const RECENT_KEY = 'dsh-switchboard:recent-models';
-    const RECENT_LIMIT = 5;
-    const RECENT_SEP = '\u0000';
+    const RECENT_KEY = 'dsh-switchboard:recent-models'
+    const RECENT_LIMIT = 5
+    const RECENT_SEP = '\u0000'
 
     /* 下拉弹层宽度的缓存：宽度只取决于选项集内容，与滚动位置无关。
        放在模块级而不是组件内 —— 组件每次渲染都会重建，缓存就失效了。
        键是选项集的指纹（长度前缀编码），内容变了自然失效。 */
-    const widestCache = { key: '', value: 0 };
+    const widestCache = { key: '', value: 0 }
 
     /* 当前打开的弹层 id。宽度探测要读已渲染选项的计算样式，
        但探测函数定义在 baseId 声明之前，直接引用会撞 TDZ。
        用模块级变量中转：渲染时登记，探测时读取。 */
-    let openPanelId = '';
+    let openPanelId = ''
 
     /* ── 取数：所有失败都收敛成 {ok:false, status, data}，从不抛 ─────────────── */
 
     async function request(path, init) {
-      if (typeof fetch !== 'function') return { ok: false, status: 0, data: undefined };
+      if (typeof fetch !== 'function') return { ok: false, status: 0, data: undefined }
       try {
         const response = await fetch(path, {
           credentials: 'include',
           ...(init === undefined ? {} : init),
-        });
-        let text = '';
+        })
+        let text = ''
         try {
-          text = await response.text();
+          text = await response.text()
         } catch {
-          text = '';
+          text = ''
         }
-        let data;
+        let data
         try {
-          data = text.trim() === '' ? {} : JSON.parse(text);
+          data = text.trim() === '' ? {} : JSON.parse(text)
         } catch {
-          data = undefined;
+          data = undefined
         }
-        return { ok: response.ok === true, status: response.status, data };
+        return { ok: response.ok === true, status: response.status, data }
       } catch (error) {
-        return { ok: false, status: 0, data: undefined, error };
+        return { ok: false, status: 0, data: undefined, error }
       }
     }
 
     function isObject(value) {
-      return value !== null && typeof value === 'object';
+      return value !== null && typeof value === 'object'
     }
 
     function textOf(value) {
-      return typeof value === 'string' ? value.trim() : '';
+      return typeof value === 'string' ? value.trim() : ''
     }
 
     function messageOf(error) {
-      if (error instanceof Error) return error.message;
-      if (typeof error === 'string') return error;
+      if (error instanceof Error) return error.message
+      if (typeof error === 'string') return error
       try {
-        return String(error);
+        return String(error)
       } catch {
-        return '未知错误';
+        return '未知错误'
       }
     }
 
@@ -134,33 +134,33 @@ window.__ModuleLoader__.load({
 
     /** 一条路由：provider + model 缺一不可；reasoningEffort 可为空串（= 自动挑）。 */
     function readRoute(raw) {
-      if (!isObject(raw)) return null;
-      const provider = textOf(raw.provider);
-      const model = textOf(raw.model);
-      if (provider === '' || model === '') return null;
-      return { provider, model, reasoningEffort: textOf(raw.reasoningEffort) };
+      if (!isObject(raw)) return null
+      const provider = textOf(raw.provider)
+      const model = textOf(raw.model)
+      if (provider === '' || model === '') return null
+      return { provider, model, reasoningEffort: textOf(raw.reasoningEffort) }
     }
 
     function readRules(raw) {
-      if (!Array.isArray(raw)) return [];
-      const out = [];
+      if (!Array.isArray(raw)) return []
+      const out = []
       for (const item of raw) {
-        const route = readRoute(item);
-        if (route === null) continue;
-        out.push({ match: textOf(item.match), ...route });
+        const route = readRoute(item)
+        if (route === null) continue
+        out.push({ match: textOf(item.match), ...route })
       }
-      return out;
+      return out
     }
 
     function readSettings(raw) {
-      const value = isObject(raw) ? raw : {};
+      const value = isObject(raw) ? raw : {}
       return {
         enabled: value.enabled !== false,
         rules: readRules(value.rules),
         defaultRoute: readRoute(value.defaultRoute),
         maxDepth: Number.isSafeInteger(value.maxDepth) ? value.maxDepth : 1,
         applyToFork: value.applyToFork === true,
-      };
+      }
     }
 
     /**
@@ -171,61 +171,61 @@ window.__ModuleLoader__.load({
      * 空数组 = 「该模型不声明档位」，界面据此禁用档位控件，而不是瞎猜一个档位。
      */
     function readModel(raw) {
-      if (!isObject(raw)) return null;
-      const id = textOf(raw.id);
-      if (id === '') return null;
-      const reasoning = isObject(raw.reasoning) ? raw.reasoning : null;
+      if (!isObject(raw)) return null
+      const id = textOf(raw.id)
+      if (id === '') return null
+      const reasoning = isObject(raw.reasoning) ? raw.reasoning : null
       const source =
         reasoning !== null && Array.isArray(reasoning.efforts)
           ? reasoning.efforts
           : Array.isArray(raw.efforts)
             ? raw.efforts
-            : [];
-      const efforts = [];
+            : []
+      const efforts = []
       for (const item of source) {
-        if (!isObject(item)) continue;
-        const effortId = textOf(item.id);
-        if (effortId === '') continue;
-        const effortName = textOf(item.name);
-        efforts.push({ id: effortId, name: effortName === '' ? effortId : effortName });
+        if (!isObject(item)) continue
+        const effortId = textOf(item.id)
+        if (effortId === '') continue
+        const effortName = textOf(item.name)
+        efforts.push({ id: effortId, name: effortName === '' ? effortId : effortName })
       }
-      const fallbackName = textOf(raw.name);
+      const fallbackName = textOf(raw.name)
       return {
         id,
         name: fallbackName === '' ? id : fallbackName,
         defaultEffort: reasoning === null ? '' : textOf(reasoning.defaultEffort),
         efforts,
-      };
+      }
     }
 
     /** `routes` 可能为空数组（LLM 服务未就绪），界面按空处理。 */
     function readRoutes(raw) {
-      if (!Array.isArray(raw)) return [];
-      const out = [];
+      if (!Array.isArray(raw)) return []
+      const out = []
       for (const item of raw) {
-        if (!isObject(item)) continue;
-        const id = textOf(item.provider);
-        if (id === '') continue;
-        const models = Array.isArray(item.models) ? item.models : [];
+        if (!isObject(item)) continue
+        const id = textOf(item.provider)
+        if (id === '') continue
+        const models = Array.isArray(item.models) ? item.models : []
         out.push({
           id,
           name: textOf(item.name) === '' ? id : textOf(item.name),
           models: models.map(readModel).filter((model) => model !== null),
-        });
+        })
       }
-      return out;
+      return out
     }
 
     function modelsOf(routes, provider) {
-      const found = routes.filter((route) => route.id === provider)[0];
-      return found === undefined ? [] : found.models;
+      const found = routes.filter((route) => route.id === provider)[0]
+      return found === undefined ? [] : found.models
     }
 
     function firstUsableRoute(routes) {
       for (const route of routes) {
-        if (route.models.length > 0) return { provider: route.id, model: route.models[0].id };
+        if (route.models.length > 0) return { provider: route.id, model: route.models[0].id }
       }
-      return null;
+      return null
     }
 
     /**
@@ -237,19 +237,19 @@ window.__ModuleLoader__.load({
      *  - `maxDepth` 用字符串存：数字输入框清空时不能立刻跳回 1，否则没法编辑。
      */
     function draftFrom(settings, routes) {
-      const fallback = firstUsableRoute(routes);
+      const fallback = firstUsableRoute(routes)
       let defaultRoute =
         settings.defaultRoute === null
           ? { provider: '', model: '', reasoningEffort: '' }
-          : { ...settings.defaultRoute };
+          : { ...settings.defaultRoute }
       if (defaultRoute.provider === '' && fallback !== null) {
-        defaultRoute = { ...defaultRoute, provider: fallback.provider, model: fallback.model };
+        defaultRoute = { ...defaultRoute, provider: fallback.provider, model: fallback.model }
       } else if (
         defaultRoute.model === '' &&
         fallback !== null &&
         fallback.provider === defaultRoute.provider
       ) {
-        defaultRoute = { ...defaultRoute, model: fallback.model };
+        defaultRoute = { ...defaultRoute, model: fallback.model }
       }
       return {
         enabled: settings.enabled,
@@ -258,41 +258,41 @@ window.__ModuleLoader__.load({
         rules: settings.rules.map((rule) => ({ ...rule })),
         maxDepth: String(settings.maxDepth),
         applyToFork: settings.applyToFork,
-      };
+      }
     }
 
     /* ── 展示辅助 ─────────────────────────────────────────────────────────── */
 
     function pad2(value) {
-      return value < 10 ? '0' + String(value) : String(value);
+      return value < 10 ? '0' + String(value) : String(value)
     }
 
     /** 本地时间 HH:MM:SS；坏值给破折号，不抛。 */
     function clockOf(ms) {
-      if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—';
-      const at = new Date(ms);
-      if (Number.isNaN(at.getTime())) return '—';
-      return pad2(at.getHours()) + ':' + pad2(at.getMinutes()) + ':' + pad2(at.getSeconds());
+      if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—'
+      const at = new Date(ms)
+      if (Number.isNaN(at.getTime())) return '—'
+      return pad2(at.getHours()) + ':' + pad2(at.getMinutes()) + ':' + pad2(at.getSeconds())
     }
 
     function routeLabel(applied) {
-      if (!isObject(applied)) return '';
-      const provider = textOf(applied.provider);
-      const model = textOf(applied.model);
-      if (provider === '' && model === '') return '';
-      return provider + '/' + model;
+      if (!isObject(applied)) return ''
+      const provider = textOf(applied.provider)
+      const model = textOf(applied.model)
+      if (provider === '' && model === '') return ''
+      return provider + '/' + model
     }
 
     function effortLabel(applied) {
-      return isObject(applied) ? textOf(applied.reasoningEffort) : '';
+      return isObject(applied) ? textOf(applied.reasoningEffort) : ''
     }
 
     function targetLabel(event) {
-      if (!isObject(event)) return '—';
-      const member = textOf(event.memberName);
-      if (member !== '') return member;
-      const label = textOf(event.label);
-      return label === '' ? '—' : label;
+      if (!isObject(event)) return '—'
+      const member = textOf(event.memberName)
+      if (member !== '') return member
+      const label = textOf(event.label)
+      return label === '' ? '—' : label
     }
 
     /**
@@ -300,20 +300,20 @@ window.__ModuleLoader__.load({
      * 不要暴露 `name~cheap` 这种内部写法。
      */
     function hitLabel(applied) {
-      if (!isObject(applied)) return '—';
-      const hit = textOf(applied.hit);
-      if (hit === '') return '—';
-      if (hit === '(default)') return '默认模型';
+      if (!isObject(applied)) return '—'
+      const hit = textOf(applied.hit)
+      if (hit === '') return '—'
+      if (hit === '(default)') return '默认模型'
       /* 会话层（本对话默认）在宿主里就是一个裸 `session`，不加这条会在界面里露英文。 */
-      if (hit === 'session') return '本对话默认';
-      if (hit.startsWith('member:')) return '点名指定';
-      if (hit.startsWith('child:')) return '点名指定';
+      if (hit === 'session') return '本对话默认'
+      if (hit.startsWith('member:')) return '点名指定'
+      if (hit.startsWith('child:')) return '点名指定'
       if (hit === 'hit:name' || hit.startsWith('name:')) {
-        return '名字匹配规则「' + hit.slice(hit.indexOf(':') + 1) + '」';
+        return '名字匹配规则「' + hit.slice(hit.indexOf(':') + 1) + '」'
       }
-      if (hit.startsWith('name~')) return '名字含「' + hit.slice(5) + '」';
-      if (hit.startsWith('label~')) return '任务描述含「' + hit.slice(6) + '」';
-      return hit;
+      if (hit.startsWith('name~')) return '名字含「' + hit.slice(5) + '」'
+      if (hit.startsWith('label~')) return '任务描述含「' + hit.slice(6) + '」'
+      return hit
     }
 
     /**
@@ -329,26 +329,26 @@ window.__ModuleLoader__.load({
      *   所以不能在这里引用外层变量）。
      */
     function matchesForRule(events, match) {
-      const needle = match.trim().toLowerCase();
-      if (needle === '' || !Array.isArray(events)) return [];
-      const names = [];
+      const needle = match.trim().toLowerCase()
+      if (needle === '' || !Array.isArray(events)) return []
+      const names = []
       for (const event of events) {
-        if (!isObject(event)) continue;
-        const applied = isObject(event.applied) ? event.applied : null;
-        const hit = textOf(applied?.hit);
-        const name = targetLabel(event);
-        if (name === '' || name === '—') continue;
+        if (!isObject(event)) continue
+        const applied = isObject(event.applied) ? event.applied : null
+        const hit = textOf(applied?.hit)
+        const name = targetLabel(event)
+        if (name === '' || name === '—') continue
         const ruleHit =
           hit === `name:${needle}` ||
           hit === `name~${needle}` ||
           hit === `label~${needle}` ||
           (hit.startsWith('member:') &&
             (name.toLowerCase().includes(needle) ||
-              textOf(event.label).toLowerCase().includes(needle)));
-        if (!ruleHit) continue;
-        if (!names.includes(name)) names.push(name);
+              textOf(event.label).toLowerCase().includes(needle)))
+        if (!ruleHit) continue
+        if (!names.includes(name)) names.push(name)
       }
-      return names.slice(0, 4);
+      return names.slice(0, 4)
     }
 
     /* ── 成员（对话头部选择器用）：列表、固定点名、行键 ───────────────────── */
@@ -362,10 +362,10 @@ window.__ModuleLoader__.load({
      *  - `provider/model` 为空：没有任何设定，实际是继承。
      */
     function readMember(raw) {
-      if (!isObject(raw)) return null;
-      const childId = textOf(raw.childId);
-      const name = textOf(raw.name);
-      if (childId === '' && name === '') return null;
+      if (!isObject(raw)) return null
+      const childId = textOf(raw.childId)
+      const name = textOf(raw.name)
+      if (childId === '' && name === '') return null
       return {
         childId,
         name,
@@ -377,28 +377,28 @@ window.__ModuleLoader__.load({
         depth: Number.isSafeInteger(raw.depth) ? raw.depth : 0,
         live: raw.live !== false,
         pending: raw.pending === true,
-      };
+      }
     }
 
     /** 行的状态徽标：待唤醒使用 → 运行中 → 未运行。 */
     function memberStatus(member) {
       if (member.pending === true) {
-        return { label: '待唤醒使用', className: 'cmp-badge cmp-badgePending' };
+        return { label: '待唤醒使用', className: 'cmp-badge cmp-badgePending' }
       }
       if (member.live === true) {
-        return { label: '运行中', className: 'cmp-badge cmp-badgeLive' };
+        return { label: '运行中', className: 'cmp-badge cmp-badgeLive' }
       }
-      return { label: '未运行', className: 'cmp-badge' };
+      return { label: '未运行', className: 'cmp-badge' }
     }
 
     function readMemberList(raw) {
-      if (!Array.isArray(raw)) return [];
-      const out = [];
+      if (!Array.isArray(raw)) return []
+      const out = []
       for (const item of raw) {
-        const member = readMember(item);
-        if (member !== null) out.push(member);
+        const member = readMember(item)
+        if (member !== null) out.push(member)
       }
-      return out;
+      return out
     }
 
     /**
@@ -409,21 +409,21 @@ window.__ModuleLoader__.load({
      * 值不是合法路由时仍保留这一条（`valid: false`），否则坏数据永远删不掉。
      */
     function readFixedEntries(raw) {
-      if (!isObject(raw)) return [];
-      const out = [];
+      if (!isObject(raw)) return []
+      const out = []
       for (const key of Object.keys(raw)) {
-        const name = key.trim();
-        if (name === '') continue;
-        const route = readRoute(raw[key]);
+        const name = key.trim()
+        if (name === '') continue
+        const route = readRoute(raw[key])
         out.push({
           key: name,
           valid: route !== null,
           provider: route === null ? '' : route.provider,
           model: route === null ? '' : route.model,
           reasoningEffort: route === null ? '' : route.reasoningEffort,
-        });
+        })
       }
-      return out;
+      return out
     }
 
     /**
@@ -434,43 +434,43 @@ window.__ModuleLoader__.load({
      * 给 0，顺序原样保留（宿主已经是最新在前，排序交给它，前端不重排）。
      */
     function readErrors(raw) {
-      if (!Array.isArray(raw)) return [];
-      const out = [];
+      if (!Array.isArray(raw)) return []
+      const out = []
       for (const item of raw) {
-        if (!isObject(item)) continue;
-        const reason = textOf(item.reason);
-        if (reason === '') continue;
+        if (!isObject(item)) continue
+        const reason = textOf(item.reason)
+        if (reason === '') continue
         out.push({
           time: typeof item.time === 'number' && Number.isFinite(item.time) ? item.time : 0,
           childId: textOf(item.childId),
           route: textOf(item.route),
           reason,
-        });
+        })
       }
-      return out;
+      return out
     }
 
     /** 短 id：子智能体没有名字，用前 8 位指代，比整串会话 id 好认。 */
     function shortId(id) {
-      const value = textOf(id);
-      if (value.length <= 8) return value;
-      return value.slice(0, 8) + '…';
+      const value = textOf(id)
+      if (value.length <= 8) return value
+      return value.slice(0, 8) + '…'
     }
 
     /** 行键：优先子会话 id；没有 id 时退回名字。 */
     function memberKey(member) {
-      return member.childId === '' ? 'name:' + member.name : 'id:' + member.childId;
+      return member.childId === '' ? 'name:' + member.name : 'id:' + member.childId
     }
 
     /* ── 跨面板 toast：模块级小队列，两个半屏共用 ─────────────────────────── */
 
-    const toastQueue = { items: [], seq: 0, listeners: new Set() };
-    const toastTimers = new Set();
+    const toastQueue = { items: [], seq: 0, listeners: new Set() }
+    const toastTimers = new Set()
 
     function notifyToasts() {
       for (const listener of toastQueue.listeners) {
         try {
-          listener();
+          listener()
         } catch {
           /* 某个订阅者崩了不许影响其它订阅者，也不许把发提示的那条链路带崩 */
         }
@@ -478,10 +478,10 @@ window.__ModuleLoader__.load({
     }
 
     function dismissToast(id) {
-      const next = toastQueue.items.filter((item) => item.id !== id);
-      if (next.length === toastQueue.items.length) return;
-      toastQueue.items = next;
-      notifyToasts();
+      const next = toastQueue.items.filter((item) => item.id !== id)
+      if (next.length === toastQueue.items.length) return
+      toastQueue.items = next
+      notifyToasts()
     }
 
     /**
@@ -494,80 +494,80 @@ window.__ModuleLoader__.load({
      * 成功 3 秒自动消失，失败留着等用户关。
      */
     function pushToast(kind, text) {
-      const message = textOf(text);
-      if (message === '') return;
-      const now = Date.now();
+      const message = textOf(text)
+      if (message === '') return
+      const now = Date.now()
       for (const item of toastQueue.items) {
-        if (item.text === message && now - item.at < TOAST_DEDUPE_MS) return;
+        if (item.text === message && now - item.at < TOAST_DEDUPE_MS) return
       }
-      toastQueue.seq += 1;
+      toastQueue.seq += 1
       const item = {
         id: toastQueue.seq,
         kind: kind === 'error' ? 'error' : 'ok',
         text: message,
         at: now,
-      };
-      toastQueue.items = toastQueue.items.concat(item).slice(-TOAST_LIMIT);
-      notifyToasts();
+      }
+      toastQueue.items = toastQueue.items.concat(item).slice(-TOAST_LIMIT)
+      notifyToasts()
       if (item.kind === 'ok') {
         const timer = setTimeout(() => {
-          toastTimers.delete(timer);
-          dismissToast(item.id);
-        }, TOAST_OK_MS);
-        toastTimers.add(timer);
+          toastTimers.delete(timer)
+          dismissToast(item.id)
+        }, TOAST_OK_MS)
+        toastTimers.add(timer)
       }
     }
 
     /** 卸载时清干净：定时器 + 队列 + 订阅者。 */
     function disposeToasts() {
-      for (const timer of toastTimers) clearTimeout(timer);
-      toastTimers.clear();
-      toastQueue.items = [];
-      toastQueue.listeners.clear();
+      for (const timer of toastTimers) clearTimeout(timer)
+      toastTimers.clear()
+      toastQueue.items = []
+      toastQueue.listeners.clear()
     }
 
     function useToasts() {
-      const [items, setItems] = React.useState(() => toastQueue.items);
+      const [items, setItems] = React.useState(() => toastQueue.items)
       React.useEffect(() => {
-        const listener = () => setItems(toastQueue.items.slice());
-        toastQueue.listeners.add(listener);
+        const listener = () => setItems(toastQueue.items.slice())
+        toastQueue.listeners.add(listener)
         // 订阅前可能已经有条目，补一次，否则这一层会一直空着。
-        listener();
+        listener()
         return () => {
-          toastQueue.listeners.delete(listener);
-        };
-      }, []);
-      return items;
+          toastQueue.listeners.delete(listener)
+        }
+      }, [])
+      return items
     }
 
     /* ── 最近使用过的模型（localStorage，失败一律静默） ──────────────────── */
 
-    let recentCache = null;
+    let recentCache = null
 
     function readRecentModels() {
-      if (recentCache !== null) return recentCache;
-      const out = [];
+      if (recentCache !== null) return recentCache
+      const out = []
       try {
         if (typeof localStorage !== 'undefined') {
-          const raw = localStorage.getItem(RECENT_KEY);
-          const parsed = raw === null ? null : JSON.parse(raw);
+          const raw = localStorage.getItem(RECENT_KEY)
+          const parsed = raw === null ? null : JSON.parse(raw)
           if (Array.isArray(parsed)) {
             for (const item of parsed) {
-              if (typeof item !== 'string') continue;
-              const at = item.indexOf(RECENT_SEP);
-              if (at <= 0) continue;
-              const provider = item.slice(0, at);
-              const model = item.slice(at + 1);
-              if (provider === '' || model === '') continue;
-              out.push({ provider, model });
+              if (typeof item !== 'string') continue
+              const at = item.indexOf(RECENT_SEP)
+              if (at <= 0) continue
+              const provider = item.slice(0, at)
+              const model = item.slice(at + 1)
+              if (provider === '' || model === '') continue
+              out.push({ provider, model })
             }
           }
         }
       } catch {
         /* 隐私模式/坏 JSON：当成没有最近记录，不抛 */
       }
-      recentCache = out.slice(0, RECENT_LIMIT);
-      return recentCache;
+      recentCache = out.slice(0, RECENT_LIMIT)
+      return recentCache
     }
 
     /**
@@ -575,16 +575,16 @@ window.__ModuleLoader__.load({
      * 同一模型再次选用提到最前；总数不超过 RECENT_LIMIT。
      */
     function rememberRecentModel(provider, model) {
-      const p = textOf(provider);
-      const m = textOf(model);
-      if (p === '' || m === '') return;
-      const key = p + RECENT_SEP + m;
+      const p = textOf(provider)
+      const m = textOf(model)
+      if (p === '' || m === '') return
+      const key = p + RECENT_SEP + m
       try {
-        if (typeof localStorage === 'undefined') return;
-        const previous = readRecentModels().map((item) => item.provider + RECENT_SEP + item.model);
-        const next = [key].concat(previous.filter((item) => item !== key)).slice(0, RECENT_LIMIT);
-        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-        recentCache = null;
+        if (typeof localStorage === 'undefined') return
+        const previous = readRecentModels().map((item) => item.provider + RECENT_SEP + item.model)
+        const next = [key].concat(previous.filter((item) => item !== key)).slice(0, RECENT_LIMIT)
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+        recentCache = null
       } catch {
         /* 配额满或被禁：记不住不影响换模型 */
       }
@@ -597,35 +597,35 @@ window.__ModuleLoader__.load({
      * 那种把 id 塞进标题的括号尾巴。当前值不在目录里时由 ModelSelect 自己补一条「当前不可用」。
      */
     function providerChoiceList(routes) {
-      const options = [];
+      const options = []
       for (const route of routes) {
         options.push({
           value: route.id,
           label: route.name === route.id ? route.id : route.name,
           hint: route.name === route.id ? '' : route.id,
-        });
+        })
       }
-      return options;
+      return options
     }
 
     function modelChoiceList(routes, provider) {
-      const options = [];
+      const options = []
       for (const model of modelsOf(routes, provider)) {
         options.push({
           value: model.id,
           label: model.name,
           hint: model.name === model.id ? '' : model.id,
-        });
+        })
       }
-      return options;
+      return options
     }
 
     /** 某个渠道下的某个模型（含它的档位声明）；找不到给 null。 */
     function modelOf(routes, provider, model) {
       for (const item of modelsOf(routes, provider)) {
-        if (item.id === model) return item;
+        if (item.id === model) return item
       }
-      return null;
+      return null
     }
 
     /**
@@ -633,32 +633,32 @@ window.__ModuleLoader__.load({
      * （那样 provider/模型的空值幽灵项就没法区分），所以这里放一个哨兵值，
      * 只在本控件内部来回折算 —— 落到 state 与 HTTP 请求体里的仍是空串。
      */
-    const AUTO_EFFORT = '__auto__';
+    const AUTO_EFFORT = '__auto__'
 
     function effortSelectValue(effort) {
-      const value = textOf(effort);
-      return value === '' ? AUTO_EFFORT : value;
+      const value = textOf(effort)
+      return value === '' ? AUTO_EFFORT : value
     }
 
     function effortFromSelect(value) {
-      return textOf(value) === AUTO_EFFORT ? '' : textOf(value);
+      return textOf(value) === AUTO_EFFORT ? '' : textOf(value)
     }
 
     /** 档位选项：第一项「自动（由适配器挑）」，其余来自模型自己声明的 efforts。 */
     function effortChoices(efforts, defaultEffort) {
-      const list = Array.isArray(efforts) ? efforts : [];
-      const fallback = textOf(defaultEffort);
-      const options = [{ value: AUTO_EFFORT, label: '自动（由适配器挑）', hint: '不写死档位' }];
+      const list = Array.isArray(efforts) ? efforts : []
+      const fallback = textOf(defaultEffort)
+      const options = [{ value: AUTO_EFFORT, label: '自动（由适配器挑）', hint: '不写死档位' }]
       for (const effort of list) {
         const hint = [
           effort.id === fallback ? '模型默认' : '',
           effort.name === effort.id ? '' : effort.id,
         ]
           .filter((part) => part !== '')
-          .join(' · ');
-        options.push({ value: effort.id, label: effort.name, hint });
+          .join(' · ')
+        options.push({ value: effort.id, label: effort.name, hint })
       }
-      return options;
+      return options
     }
 
     /**
@@ -670,20 +670,20 @@ window.__ModuleLoader__.load({
      * 在适配器那儿硬失败（`UNSUPPORTED_REASONING_EFFORT`）。
      */
     function reconcileEffort(routes, provider, model, current) {
-      const value = textOf(current);
-      if (value === '') return '';
-      const found = modelOf(routes, provider, model);
-      if (found === null) return '';
-      return found.efforts.some((effort) => effort.id === value) ? value : '';
+      const value = textOf(current)
+      if (value === '') return ''
+      const found = modelOf(routes, provider, model)
+      if (found === null) return ''
+      return found.efforts.some((effort) => effort.id === value) ? value : ''
     }
 
     /** 模型下拉按当前渠道分组：标题就是渠道名，一眼知道这批模型属于谁。 */
     function modelChoiceGroups(routes, provider) {
-      const models = modelChoiceList(routes, provider);
-      if (models.length === 0) return [];
-      const channel = routes.filter((route) => route.id === provider)[0];
-      const label = channel === undefined ? provider : channel.name;
-      return [{ label: label === provider ? provider : label, options: models }];
+      const models = modelChoiceList(routes, provider)
+      if (models.length === 0) return []
+      const channel = routes.filter((route) => route.id === provider)[0]
+      const label = channel === undefined ? provider : channel.name
+      return [{ label: label === provider ? provider : label, options: models }]
     }
 
     /* ── 图标：内联 SVG，颜色走 currentColor，不引入任何资源文件 ───────────── */
@@ -705,7 +705,7 @@ window.__ModuleLoader__.load({
           strokeLinejoin: 'round',
           fill: 'none',
         }),
-      );
+      )
     }
 
     function checkIcon() {
@@ -720,39 +720,39 @@ window.__ModuleLoader__.load({
           strokeLinejoin: 'round',
           fill: 'none',
         }),
-      );
+      )
     }
 
     /* ── ModelSelect：自绘下拉（原生 select 的弹层无法用主题定制） ─────────── */
 
-    let selectSeq = 0;
+    let selectSeq = 0
 
     function readChoices(raw) {
-      if (!Array.isArray(raw)) return [];
-      const out = [];
+      if (!Array.isArray(raw)) return []
+      const out = []
       for (const item of raw) {
-        if (!isObject(item)) continue;
-        const value = textOf(item.value);
-        if (value === '') continue;
+        if (!isObject(item)) continue
+        const value = textOf(item.value)
+        if (value === '') continue
         out.push({
           value,
           label: textOf(item.label) === '' ? value : textOf(item.label),
           hint: textOf(item.hint),
-        });
+        })
       }
-      return out;
+      return out
     }
 
     function readChoiceGroups(raw) {
-      if (!Array.isArray(raw)) return [];
-      const out = [];
+      if (!Array.isArray(raw)) return []
+      const out = []
       for (const group of raw) {
-        if (!isObject(group)) continue;
-        const options = readChoices(group.options);
-        if (options.length === 0) continue;
-        out.push({ label: textOf(group.label), options });
+        if (!isObject(group)) continue
+        const options = readChoices(group.options)
+        if (options.length === 0) continue
+        out.push({ label: textOf(group.label), options })
       }
-      return out;
+      return out
     }
 
     /**
@@ -762,147 +762,155 @@ window.__ModuleLoader__.load({
      * 因此打开时测量触发器位置，监听 window 的 resize/scroll 重新贴合。
      */
     function ModelSelect(props) {
-      const p = isObject(props) ? props : {};
-      const value = textOf(p.value);
-      const disabled = p.disabled === true;
-      const placeholder = textOf(p.placeholder) === '' ? '请选择' : textOf(p.placeholder);
-      const emptyHint = textOf(p.emptyHint);
-      const ariaLabel = textOf(p.ariaLabel);
-      const testId = textOf(p.testId);
-      const className = textOf(p.className);
+      const p = isObject(props) ? props : {}
+      const value = textOf(p.value)
+      const disabled = p.disabled === true
+      const placeholder = textOf(p.placeholder) === '' ? '请选择' : textOf(p.placeholder)
+      const emptyHint = textOf(p.emptyHint)
+      const ariaLabel = textOf(p.ariaLabel)
+      const testId = textOf(p.testId)
+      const className = textOf(p.className)
 
-      const baseGroups = readChoiceGroups(p.groups);
-      const flatOptions = readChoices(p.options);
+      const baseGroups = readChoiceGroups(p.groups)
+      const flatOptions = readChoices(p.options)
       const groups =
         baseGroups.length > 0
           ? baseGroups
           : flatOptions.length > 0
             ? [{ label: '', options: flatOptions }]
-            : [];
+            : []
 
       /* 量「最宽选项」的长度，用来决定弹层宽度。
          写死宽度必然在某些机器上截断：渠道名与 provider id 由运行环境决定。
          无 document 或异常时返回 0，调用方退回固定下限。 */
       function measureWidestOption() {
-        if (typeof document === 'undefined') return 0;
-        const entries = [];
+        if (typeof document === 'undefined') return 0
+        const entries = []
         for (const group of groups) {
           for (const option of group.options) {
-            entries.push({ label: option.label, hint: option.hint });
+            entries.push({ label: option.label, hint: option.hint })
           }
         }
-        if (entries.length === 0) return 0;
+        if (entries.length === 0) return 0
         /* 指纹只取「标签 + 提示」：这两项决定文字宽度，
            选项的 value 变了但显示文字没变，宽度就不变。 */
         const key = entries
           .map((entry) => {
-            const label = textOf(entry.label);
-            const hint = textOf(entry.hint);
-            return `${label.length}:${label}${hint.length}:${hint}`;
+            const label = textOf(entry.label)
+            const hint = textOf(entry.hint)
+            return `${label.length}:${label}${hint.length}:${hint}`
           })
-          .join('');
-        if (key === widestCache.key) return widestCache.value;
+          .join('')
+        if (key === widestCache.key) return widestCache.value
         try {
           /* 探测要用**真实选项的计算样式**，不能另写一套近似的字号/行高。
              之前硬编码 `font-size:13px;line-height:18px`，与 `.mds-optionLabel` 的实际
              line-height 不一致，量出来的宽度偏窄约 17px，弹层跟着变窄、长标签被截断。
              这里从已渲染的选项上取计算样式，字体/字号/行高永远跟着 CSS 走。 */
-          const panel = typeof document === 'undefined' ? null : document.getElementById(openPanelId);
-          const sample = panel ? panel.querySelector('.mds-option') : null;
-          const sampleLabel = sample ? sample.querySelector('.mds-optionLabel') : null;
-          const sampleHint = sample ? sample.querySelector('.mds-optionHint') : null;
+          const panel =
+            typeof document === 'undefined' ? null : document.getElementById(openPanelId)
+          const sample = panel ? panel.querySelector('.mds-option') : null
+          const sampleLabel = sample ? sample.querySelector('.mds-optionLabel') : null
+          const sampleHint = sample ? sample.querySelector('.mds-optionHint') : null
           const styleOf = (el, fallback) => {
-            if (!el || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
-              return fallback;
+            if (
+              !el ||
+              typeof window === 'undefined' ||
+              typeof window.getComputedStyle !== 'function'
+            ) {
+              return fallback
             }
-            const cs = window.getComputedStyle(el);
-            return `${cs.fontSize};font-family:${cs.fontFamily};line-height:${cs.lineHeight}`;
-          };
+            const cs = window.getComputedStyle(el)
+            return `${cs.fontSize};font-family:${cs.fontFamily};line-height:${cs.lineHeight}`
+          }
           /* 拿不到样例时不写缓存：首次打开时弹层可能还没挂载，
              这时算出来的 fallback 宽度会偏窄，缓存住就再也纠正不回来。
              下一次 measure（面板已渲染）会重算并覆盖。 */
-          const hasSample = sampleLabel !== null && sampleHint !== null;
-          const probe = document.createElement('div');
+          const hasSample = sampleLabel !== null && sampleHint !== null
+          const probe = document.createElement('div')
           probe.style.cssText =
-            'position:absolute;left:-9999px;top:-9999px;visibility:hidden;display:flex;align-items:center;gap:6px;padding:0 6px;white-space:nowrap';
-          const labelEl = document.createElement('span');
-          const hintEl = document.createElement('span');
-          labelEl.style.cssText = styleOf(sampleLabel, 'font-size:13px;line-height:18px');
-          hintEl.style.cssText = styleOf(sampleHint, 'font-size:12px;line-height:16px');
-          probe.appendChild(labelEl);
-          probe.appendChild(hintEl);
-          document.body.appendChild(probe);
-          let widest = 0;
+            'position:absolute;left:-9999px;top:-9999px;visibility:hidden;display:flex;align-items:center;gap:6px;padding:0 6px;white-space:nowrap'
+          const labelEl = document.createElement('span')
+          const hintEl = document.createElement('span')
+          labelEl.style.cssText = styleOf(sampleLabel, 'font-size:13px;line-height:18px')
+          hintEl.style.cssText = styleOf(sampleHint, 'font-size:12px;line-height:16px')
+          probe.appendChild(labelEl)
+          probe.appendChild(hintEl)
+          document.body.appendChild(probe)
+          let widest = 0
           for (const entry of entries) {
-            labelEl.textContent = entry.label === undefined ? '' : String(entry.label);
-            hintEl.textContent = entry.hint === undefined ? '' : String(entry.hint);
-            const width = probe.getBoundingClientRect().width;
-            if (width > widest) widest = width;
+            labelEl.textContent = entry.label === undefined ? '' : String(entry.label)
+            hintEl.textContent = entry.hint === undefined ? '' : String(entry.hint)
+            const width = probe.getBoundingClientRect().width
+            if (width > widest) widest = width
           }
-          probe.remove();
+          probe.remove()
           // 加上勾选列（12）、弹层内边距（4*2）与左右留白。
-          const value = Math.ceil(widest) + 12 + 8 + 10;
+          const value = Math.ceil(widest) + 12 + 8 + 10
           if (hasSample) {
-            widestCache.key = key;
-            widestCache.value = value;
+            widestCache.key = key
+            widestCache.value = value
           }
-          return value;
+          return value
         } catch {
-          return 0;
+          return 0
         }
       }
 
       // 当前值不在目录里也要看得见：补一条带「当前不可用」提示的幽灵项。
-      let allValues = [];
-      for (const group of groups) for (const option of group.options) allValues.push(option.value);
+      let allValues = []
+      for (const group of groups) for (const option of group.options) allValues.push(option.value)
 
       /* 「最近使用」组：只在调用方声明了 `recent.provider` 的**模型**下拉里出现
          （渠道下拉、以及会话默认那种 `provider|model` 复合值都不传）。
          只收当前渠道下**仍存在**的模型 —— 渠道下线/模型下架的直接跳过，不显示幽灵项。 */
-      const recentProvider = isObject(p.recent) ? textOf(p.recent.provider) : '';
-      let recentOptions = [];
+      const recentProvider = isObject(p.recent) ? textOf(p.recent.provider) : ''
+      let recentOptions = []
       if (recentProvider !== '') {
         for (const entry of readRecentModels()) {
-          if (entry.provider !== recentProvider) continue;
+          if (entry.provider !== recentProvider) continue
           for (const group of groups) {
             for (const option of group.options) {
               if (option.value === entry.model && recentOptions.indexOf(option) < 0) {
-                recentOptions.push(option);
+                recentOptions.push(option)
               }
             }
           }
-          if (recentOptions.length >= RECENT_LIMIT) break;
+          if (recentOptions.length >= RECENT_LIMIT) break
         }
       }
 
-      const beforeGhost = recentOptions.length === 0
-        ? groups
-        : [{ label: '最近使用', options: recentOptions }].concat(groups);
+      const beforeGhost =
+        recentOptions.length === 0
+          ? groups
+          : [{ label: '最近使用', options: recentOptions }].concat(groups)
       const view =
         value !== '' && allValues.indexOf(value) < 0
-          ? [{ label: '', options: [{ value, label: value, hint: '当前不可用' }] }].concat(beforeGhost)
-          : beforeGhost;
+          ? [{ label: '', options: [{ value, label: value, hint: '当前不可用' }] }].concat(
+              beforeGhost,
+            )
+          : beforeGhost
 
-      const [open, setOpen] = React.useState(false);
-      const [query, setQuery] = React.useState('');
-      const [active, setActive] = React.useState(-1);
-      const [rect, setRect] = React.useState(null);
-      const rootRef = React.useRef(null);
-      const triggerRef = React.useRef(null);
-      const panelRef = React.useRef(null);
-      const searchRef = React.useRef(null);
-      const idRef = React.useRef(null);
+      const [open, setOpen] = React.useState(false)
+      const [query, setQuery] = React.useState('')
+      const [active, setActive] = React.useState(-1)
+      const [rect, setRect] = React.useState(null)
+      const rootRef = React.useRef(null)
+      const triggerRef = React.useRef(null)
+      const panelRef = React.useRef(null)
+      const searchRef = React.useRef(null)
+      const idRef = React.useRef(null)
       if (idRef.current === null) {
-        selectSeq += 1;
-        idRef.current = 'mds-' + String(selectSeq);
+        selectSeq += 1
+        idRef.current = 'mds-' + String(selectSeq)
       }
-      const baseId = idRef.current;
+      const baseId = idRef.current
       /* 登记弹层 id，供宽度探测读取已渲染选项的计算样式。
          探测函数定义在 baseId 声明之前，不能直接引用它（TDZ）。 */
-      if (open) openPanelId = baseId + '-panel';
+      if (open) openPanelId = baseId + '-panel'
 
-      const needle = query.trim().toLowerCase();
-      const filtered = [];
+      const needle = query.trim().toLowerCase()
+      const filtered = []
       for (const group of view) {
         const options =
           needle === ''
@@ -911,190 +919,194 @@ window.__ModuleLoader__.load({
                 (option) =>
                   option.label.toLowerCase().indexOf(needle) >= 0 ||
                   option.value.toLowerCase().indexOf(needle) >= 0,
-              );
-        if (options.length > 0) filtered.push({ label: group.label, options });
+              )
+        if (options.length > 0) filtered.push({ label: group.label, options })
       }
-      const flat = [];
-      for (const group of filtered) for (const option of group.options) flat.push(option);
-      let total = 0;
-      for (const group of view) total += group.options.length;
+      const flat = []
+      for (const group of filtered) for (const option of group.options) flat.push(option)
+      let total = 0
+      for (const group of view) total += group.options.length
       /* 搜索框常驻：只要有可选项就给搜索（以前是 >=8，渠道/模型一多就只能翻）。 */
-      const showSearch = total >= 1;
+      const showSearch = total >= 1
 
-      let current = null;
+      let current = null
       for (const group of view) {
-        for (const option of group.options) if (option.value === value) current = option;
+        for (const option of group.options) if (option.value === value) current = option
       }
-      const displayLabel =
-        value === ''
-          ? placeholder
-          : current === null
-            ? value
-            : current.label;
+      const displayLabel = value === '' ? placeholder : current === null ? value : current.label
 
       function measure() {
-        const trigger = triggerRef.current;
+        const trigger = triggerRef.current
         if (
           trigger === null ||
           trigger === undefined ||
           typeof trigger.getBoundingClientRect !== 'function'
         ) {
-          return;
+          return
         }
         if (
           typeof window === 'undefined' ||
           !Number.isFinite(window.innerWidth) ||
           !Number.isFinite(window.innerHeight)
         ) {
-          return;
+          return
         }
-        const box = trigger.getBoundingClientRect();
+        const box = trigger.getBoundingClientRect()
         /* 宽度策略：**不跟着触发器走**。触发器常常只有 150–180px（批量条、规则行），
            跟着它会把「CPA Switch · Trae」+ provider id 截成 `CPA Swit… · cpa-trae`。
            这里给一个宽松的区间：至少 240，最多 380，且不超过视口。
            触发器更宽时（例如整行下拉）才跟着变宽。 */
-        const viewportCap = Math.max(200, window.innerWidth - 16);
+        const viewportCap = Math.max(200, window.innerWidth - 16)
         /* 先按**实测内容**算，再夹到合理区间。
            跟着触发器走会截断（触发器常只有 150–180px）；只给固定下限也会截断
            （「CPA Switch · WorkBuddy」+ `cpa-workbuddy` 实测要 251px）。
            量不到内容时才退回 240 下限。 */
-        const wanted = Math.max(240, box.width, measureWidestOption());
-        const width = Math.min(viewportCap, Math.min(380, wanted));
-        const left = Math.min(Math.max(8, box.left), Math.max(8, window.innerWidth - width - 8));
-        const below = window.innerHeight - box.bottom - 8;
-        const above = box.top - 8;
+        const wanted = Math.max(240, box.width, measureWidestOption())
+        const width = Math.min(viewportCap, Math.min(380, wanted))
+        const left = Math.min(Math.max(8, box.left), Math.max(8, window.innerWidth - width - 8))
+        const below = window.innerHeight - box.bottom - 8
+        const above = box.top - 8
         /* 高度策略（搜索框常驻之后重算的）：
            - `floor` 是「搜索框 + 两行选项 + 内边距」才够用的高度，用来决定**翻上还是翻下**；
            - `cap` 是理想上限；
            - 最终高度永远不超过真实可用空间，绝不为了凑数顶出视口。
            弹层内是纵向 flex：搜索框 flex:none、列表 flex 且 overflow-y:auto，
            所以列表只会滚动，不会因为搜索框而塌成 0（另：绝不给 .mds-panel 加 contain:size）。 */
-        const floor = showSearch ? 168 : 120;
-        const cap = showSearch ? 280 : 260;
-        const up = below < floor && above > below;
-        const avail = Math.max(0, up ? above : below);
-        const maxHeight = Math.max(48, Math.min(cap, avail));
-        setRect({ up, width, left, top: box.bottom + 4, bottom: window.innerHeight - box.top + 4, maxHeight });
+        const floor = showSearch ? 168 : 120
+        const cap = showSearch ? 280 : 260
+        const up = below < floor && above > below
+        const avail = Math.max(0, up ? above : below)
+        const maxHeight = Math.max(48, Math.min(cap, avail))
+        setRect({
+          up,
+          width,
+          left,
+          top: box.bottom + 4,
+          bottom: window.innerHeight - box.top + 4,
+          maxHeight,
+        })
       }
 
       React.useEffect(() => {
-        if (!open) return undefined;
+        if (!open) return undefined
         const onPointerDown = (event) => {
-          const target = isObject(event) ? event.target : null;
-          const root = rootRef.current;
-          const panel = panelRef.current;
+          const target = isObject(event) ? event.target : null
+          const root = rootRef.current
+          const panel = panelRef.current
           const inRoot =
-            root !== null && typeof root.contains === 'function' && root.contains(target);
+            root !== null && typeof root.contains === 'function' && root.contains(target)
           const inPanel =
-            panel !== null && typeof panel.contains === 'function' && panel.contains(target);
-          if (inRoot || inPanel) return;
-          setOpen(false);
-        };
-        measure();
+            panel !== null && typeof panel.contains === 'function' && panel.contains(target)
+          if (inRoot || inPanel) return
+          setOpen(false)
+        }
+        measure()
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-          document.addEventListener('pointerdown', onPointerDown, true);
+          document.addEventListener('pointerdown', onPointerDown, true)
         }
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-          window.addEventListener('resize', measure);
-          window.addEventListener('scroll', measure, true);
+          window.addEventListener('resize', measure)
+          window.addEventListener('scroll', measure, true)
         }
         return () => {
-          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-            document.removeEventListener('pointerdown', onPointerDown, true);
+          if (
+            typeof document !== 'undefined' &&
+            typeof document.removeEventListener === 'function'
+          ) {
+            document.removeEventListener('pointerdown', onPointerDown, true)
           }
           if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-            window.removeEventListener('resize', measure);
-            window.removeEventListener('scroll', measure, true);
+            window.removeEventListener('resize', measure)
+            window.removeEventListener('scroll', measure, true)
           }
-        };
-      }, [open]);
+        }
+      }, [open])
 
       // 打开时把焦点交给搜索框（有的话），并把高亮落到当前值上。
       React.useEffect(() => {
-        if (!open) return;
-        let index = -1;
+        if (!open) return
+        let index = -1
         for (let at = 0; at < flat.length; at += 1) {
-          if (flat[at].value === value) index = at;
+          if (flat[at].value === value) index = at
         }
-        setActive(index >= 0 ? index : flat.length > 0 ? 0 : -1);
-        const search = searchRef.current;
-        const trigger = triggerRef.current;
+        setActive(index >= 0 ? index : flat.length > 0 ? 0 : -1)
+        const search = searchRef.current
+        const trigger = triggerRef.current
         if (search !== null && search !== undefined && typeof search.focus === 'function') {
-          search.focus();
+          search.focus()
         } else if (trigger !== null && trigger !== undefined) {
           /* 焦点本来就留在触发器上，列表用键盘已在它身上处理。 */
         }
-        // flat 由 value/query 派生，这里只应在「打开」这一下跑一次。
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [open]);
+        // flat 由 value/query 派生，这里只应在「打开」这一下跑一次；依赖数组手写为 [open]。
+      }, [open])
 
       function focusTrigger() {
-        const trigger = triggerRef.current;
+        const trigger = triggerRef.current
         if (trigger !== null && trigger !== undefined && typeof trigger.focus === 'function') {
-          trigger.focus();
+          trigger.focus()
         }
       }
 
       function close() {
-        setOpen(false);
-        setQuery('');
+        setOpen(false)
+        setQuery('')
       }
 
       function choose(option) {
-        if (option === undefined || option === null) return;
-        if (typeof p.onChange === 'function') p.onChange(option.value);
-        setOpen(false);
-        setQuery('');
-        focusTrigger();
+        if (option === undefined || option === null) return
+        if (typeof p.onChange === 'function') p.onChange(option.value)
+        setOpen(false)
+        setQuery('')
+        focusTrigger()
       }
 
       function onKeyDown(event) {
-        if (!isObject(event)) return;
-        const key = event.key;
+        if (!isObject(event)) return
+        const key = event.key
         if (key === 'Escape') {
-          if (!open) return;
-          event.preventDefault();
-          close();
-          focusTrigger();
-          return;
+          if (!open) return
+          event.preventDefault()
+          close()
+          focusTrigger()
+          return
         }
         if (key === 'Tab') {
-          if (open) close();
-          return;
+          if (open) close()
+          return
         }
-        if (disabled) return;
+        if (disabled) return
         if (!open) {
           if (key === 'Enter' || key === ' ' || key === 'Spacebar' || key === 'ArrowDown') {
-            event.preventDefault();
-            setOpen(true);
+            event.preventDefault()
+            setOpen(true)
           }
-          return;
+          return
         }
         if (key === 'ArrowDown') {
-          event.preventDefault();
-          setActive((current) => (flat.length === 0 ? -1 : (current + 1) % flat.length));
-          return;
+          event.preventDefault()
+          setActive((current) => (flat.length === 0 ? -1 : (current + 1) % flat.length))
+          return
         }
         if (key === 'ArrowUp') {
-          event.preventDefault();
+          event.preventDefault()
           setActive((current) =>
             flat.length === 0 ? -1 : current <= 0 ? flat.length - 1 : current - 1,
-          );
-          return;
+          )
+          return
         }
         if (key === 'Home') {
-          event.preventDefault();
-          setActive(flat.length === 0 ? -1 : 0);
-          return;
+          event.preventDefault()
+          setActive(flat.length === 0 ? -1 : 0)
+          return
         }
         if (key === 'End') {
-          event.preventDefault();
-          setActive(flat.length === 0 ? -1 : flat.length - 1);
-          return;
+          event.preventDefault()
+          setActive(flat.length === 0 ? -1 : flat.length - 1)
+          return
         }
         if (key === 'Enter') {
-          event.preventDefault();
-          choose(flat[active]);
+          event.preventDefault()
+          choose(flat[active])
         }
       }
 
@@ -1115,12 +1127,12 @@ window.__ModuleLoader__.load({
                 left: String(rect.left) + 'px',
                 width: String(rect.width) + 'px',
                 maxHeight: String(rect.maxHeight) + 'px',
-              };
+              }
 
-      let optionIndex = -1;
-      const rows = [];
+      let optionIndex = -1
+      const rows = []
       for (let gi = 0; gi < filtered.length; gi += 1) {
-        const group = filtered[gi];
+        const group = filtered[gi]
         if (group.label !== '') {
           rows.push(
             h(
@@ -1128,12 +1140,12 @@ window.__ModuleLoader__.load({
               { className: 'mds-groupTitle', key: 'group:' + String(gi), role: 'presentation' },
               group.label,
             ),
-          );
+          )
         }
         for (const option of group.options) {
-          optionIndex += 1;
-          const at = optionIndex;
-          const selected = option.value === value;
+          optionIndex += 1
+          const at = optionIndex
+          const selected = option.value === value
           rows.push(
             h(
               'button',
@@ -1155,9 +1167,9 @@ window.__ModuleLoader__.load({
                 'data-option-value': option.value,
                 title: option.hint === '' ? option.label : option.label + ' · ' + option.hint,
                 ref: (node) => {
-                  if (at !== active || node === null || node === undefined) return;
+                  if (at !== active || node === null || node === undefined) return
                   if (typeof node.scrollIntoView === 'function') {
-                    node.scrollIntoView({ block: 'nearest' });
+                    node.scrollIntoView({ block: 'nearest' })
                   }
                 },
                 onMouseEnter: () => setActive(at),
@@ -1167,7 +1179,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'mds-optionLabel' }, option.label),
               option.hint === '' ? null : h('span', { className: 'mds-optionHint' }, option.hint),
             ),
-          );
+          )
         }
       }
 
@@ -1182,7 +1194,8 @@ window.__ModuleLoader__.load({
               style: panelStyle,
               'aria-label': ariaLabel === '' ? undefined : ariaLabel,
               onKeyDown,
-            },            showSearch
+            },
+            showSearch
               ? h(
                   'div',
                   { className: 'mds-searchWrap' },
@@ -1194,8 +1207,8 @@ window.__ModuleLoader__.load({
                     placeholder: '搜索模型',
                     'aria-label': '搜索模型',
                     onChange: (event) => {
-                      setQuery(event.target.value);
-                      setActive(0);
+                      setQuery(event.target.value)
+                      setActive(0)
                     },
                   }),
                 )
@@ -1212,14 +1225,12 @@ window.__ModuleLoader__.load({
                 : rows,
             ),
           )
-        : null;
+        : null
 
       return h(
         'div',
         { className: className === '' ? 'mds' : 'mds ' + className, ref: rootRef },
-        textOf(p.label) === ''
-          ? null
-          : h('span', { className: 'mds-label' }, textOf(p.label)),
+        textOf(p.label) === '' ? null : h('span', { className: 'mds-label' }, textOf(p.label)),
         h(
           'button',
           {
@@ -1230,15 +1241,16 @@ window.__ModuleLoader__.load({
             'aria-haspopup': 'listbox',
             'aria-expanded': open,
             'aria-controls': open ? baseId + '-panel' : undefined,
-            'aria-activedescendant': open && active >= 0 ? baseId + '-opt-' + String(active) : undefined,
+            'aria-activedescendant':
+              open && active >= 0 ? baseId + '-opt-' + String(active) : undefined,
             'aria-label': ariaLabel === '' ? undefined : ariaLabel,
             'data-testid': testId === '' ? undefined : testId,
             'data-value': value,
             disabled,
             onClick: () => {
-              if (disabled) return;
-              if (open) close();
-              else setOpen(true);
+              if (disabled) return
+              if (open) close()
+              else setOpen(true)
             },
             onKeyDown,
           },
@@ -1250,7 +1262,7 @@ window.__ModuleLoader__.load({
           chevronIcon(open),
         ),
         panel,
-      );
+      )
     }
 
     function slidersIcon() {
@@ -1280,7 +1292,7 @@ window.__ModuleLoader__.load({
           strokeWidth: 1.3,
           fill: 'none',
         }),
-      );
+      )
     }
 
     /** 垃圾桶：只用于「删除这条规则」，语义最接近的既有图标形状。 */
@@ -1302,9 +1314,8 @@ window.__ModuleLoader__.load({
           strokeLinejoin: 'round',
           fill: 'none',
         }),
-      );
+      )
     }
-
 
     /** 12×12 小图标外壳：currentColor 描边，实际尺寸交给外层 CSS 类。
         语义色一律由外层类（`.cm-stateIcon` / `.cmt-icon`）给，图标自己不染色。
@@ -1315,7 +1326,7 @@ window.__ModuleLoader__.load({
         'svg',
         { className, viewBox: '0 0 12 12', 'aria-hidden': 'true', focusable: 'false' },
         ...paths,
-      );
+      )
     }
 
     function strokePath(d, width) {
@@ -1326,7 +1337,7 @@ window.__ModuleLoader__.load({
         strokeLinecap: 'round',
         strokeLinejoin: 'round',
         fill: 'none',
-      });
+      })
     }
 
     function ringPath() {
@@ -1337,17 +1348,24 @@ window.__ModuleLoader__.load({
         stroke: 'currentColor',
         strokeWidth: 1.2,
         fill: 'none',
-      });
+      })
     }
 
     /** 关闭（×）：替掉原先直接塞文本 '×' 的做法 —— 文本字形随字体变，基线和大小时大时小。 */
     function closeIcon(className) {
-      return glyphIcon(className || 'cmp-closeIcon', strokePath('M3.2 3.2l5.6 5.6M8.8 3.2l-5.6 5.6'));
+      return glyphIcon(
+        className || 'cmp-closeIcon',
+        strokePath('M3.2 3.2l5.6 5.6M8.8 3.2l-5.6 5.6'),
+      )
     }
 
     /** 成功：圆 + 勾。 */
     function okGlyph(className) {
-      return glyphIcon(className || 'cm-stateIcon', ringPath(), strokePath('M3.9 6.1l1.5 1.5 2.9-3.1', 1.3));
+      return glyphIcon(
+        className || 'cm-stateIcon',
+        ringPath(),
+        strokePath('M3.9 6.1l1.5 1.5 2.9-3.1', 1.3),
+      )
     }
 
     /** 警告：圆 + 叹号。 */
@@ -1357,12 +1375,16 @@ window.__ModuleLoader__.load({
         ringPath(),
         strokePath('M6 3.5v3.2', 1.4),
         strokePath('M6 8.5v.01', 1.8),
-      );
+      )
     }
 
     /** 失败：圆 + 叉。 */
     function errGlyph(className) {
-      return glyphIcon(className || 'cm-stateIcon', ringPath(), strokePath('M4.3 4.3l3.4 3.4M7.7 4.3l-3.4 3.4', 1.3));
+      return glyphIcon(
+        className || 'cm-stateIcon',
+        ringPath(),
+        strokePath('M4.3 4.3l3.4 3.4M7.7 4.3l-3.4 3.4', 1.3),
+      )
     }
 
     /** 折叠箭头：展开时转 90°。 */
@@ -1383,7 +1405,7 @@ window.__ModuleLoader__.load({
           strokeLinejoin: 'round',
           fill: 'none',
         }),
-      );
+      )
     }
 
     function memberGlyph(isMember) {
@@ -1411,11 +1433,16 @@ window.__ModuleLoader__.load({
             strokeLinecap: 'round',
             fill: 'none',
           }),
-        );
+        )
       }
       return h(
         'svg',
-        { className: 'cmp-rowIcon', viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' },
+        {
+          className: 'cmp-rowIcon',
+          viewBox: '0 0 16 16',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
         h('rect', {
           x: 2.8,
           y: 3.4,
@@ -1428,7 +1455,7 @@ window.__ModuleLoader__.load({
         }),
         h('circle', { cx: 6.2, cy: 8, r: 0.9, fill: 'currentColor' }),
         h('circle', { cx: 9.8, cy: 8, r: 0.9, fill: 'currentColor' }),
-      );
+      )
     }
 
     /* ── 样式：只用主题 token，颜色零硬编码 ───────────────────────────────── */
@@ -1659,7 +1686,6 @@ window.__ModuleLoader__.load({
       '.cmp-fieldLabel{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
       '.cmp-labeledField{display:flex;flex-direction:column;gap:4px;min-width:0}',
 
-
       /* ── 点名表管理（面板最底部的折叠块） ─────────────────────────────── */
       '.cmp-pins{display:flex;flex-direction:column;gap:8px;padding:8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);min-width:0}',
       '.cmp-pinHead{display:flex;align-items:center;gap:8px;min-width:0}',
@@ -1726,31 +1752,31 @@ window.__ModuleLoader__.load({
       '.mds-checkSpacer{flex:none;width:12px;height:12px}',
       /* 标签：占满剩余宽度并截断；右侧 id 后缀按内容走，给标签至少留 40%。
          以前后缀卡死 46% 上限，`cpa-workbuddy` 会被截成 `cpa-workbu…`。 */
-      '\.mds-optionLabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '\.mds-optionHint{flex:0 0 auto;min-width:0;max-width:60%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.mds-optionLabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.mds-optionHint{flex:0 0 auto;min-width:0;max-width:60%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.mds-empty{padding:10px 8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-    ].join('');
+    ].join('')
 
     function styleTag() {
-      return h('style', { key: 'cm-style', dangerouslySetInnerHTML: { __html: CSS } });
+      return h('style', { key: 'cm-style', dangerouslySetInnerHTML: { __html: CSS } })
     }
 
     /* ── 错误边界：任何渲染异常都退化成一行提示，不影响插件页其他部分 ────── */
 
     class ErrorBoundary extends React.Component {
       constructor(props) {
-        super(props);
-        this.state = { error: null };
+        super(props)
+        this.state = { error: null }
       }
 
       static getDerivedStateFromError(error) {
-        return { error };
+        return { error }
       }
 
       componentDidCatch(error) {
         try {
           if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-            console.warn('[dsh-switchboard] 设置卡片渲染失败：', error);
+            console.warn('[dsh-switchboard] 设置卡片渲染失败：', error)
           }
         } catch {
           /* 日志失败也不许再抛 */
@@ -1778,82 +1804,82 @@ window.__ModuleLoader__.load({
                 '重试渲染',
               ),
             ),
-          );
+          )
         }
         return this.props.children === undefined || this.props.children === null
           ? null
-          : this.props.children;
+          : this.props.children
       }
     }
 
     /* ── 卡片主体 ─────────────────────────────────────────────────────────── */
 
     function Body() {
-      const [phase, setPhase] = React.useState('loading'); // loading | ready | error
-      const [loadError, setLoadError] = React.useState('');
-      const [draft, setDraft] = React.useState(null);
-      const [routes, setRoutes] = React.useState([]);
-      const [recent, setRecent] = React.useState(undefined); // undefined=加载中 null=不可用 array=有数据
-      const [saving, setSaving] = React.useState(false);
-      const [feedback, setFeedback] = React.useState(null);
-      const [reloadTick, setReloadTick] = React.useState(0);
+      const [phase, setPhase] = React.useState('loading') // loading | ready | error
+      const [loadError, setLoadError] = React.useState('')
+      const [draft, setDraft] = React.useState(null)
+      const [routes, setRoutes] = React.useState([])
+      const [recent, setRecent] = React.useState(undefined) // undefined=加载中 null=不可用 array=有数据
+      const [saving, setSaving] = React.useState(false)
+      const [feedback, setFeedback] = React.useState(null)
+      const [reloadTick, setReloadTick] = React.useState(0)
       /* 规则试算：按规则下标存。输入与结果都只影响显示，不写任何配置。
          增删规则时整体清空——下标会移位，留着旧结果只会张冠李戴。 */
-      const [probeText, setProbeText] = React.useState({});
-      const [probeResult, setProbeResult] = React.useState({});
+      const [probeText, setProbeText] = React.useState({})
+      const [probeResult, setProbeResult] = React.useState({})
 
       React.useEffect(() => {
-        let alive = true;
-        setPhase('loading');
-        setLoadError('');
-        (async () => {
-          const response = await request(STATE_PATH);
-          if (!alive) return;
-          const payload = response.data;
+        let alive = true
+        setPhase('loading')
+        setLoadError('')
+        ;(async () => {
+          const response = await request(STATE_PATH)
+          if (!alive) return
+          const payload = response.data
           if (response.ok && isObject(payload) && payload.ok === true) {
-            const settings = readSettings(payload.settings);
-            const routeList = readRoutes(payload.routes);
-            setRoutes(routeList);
-            setDraft(draftFrom(settings, routeList));
-            setPhase('ready');
-            return;
+            const settings = readSettings(payload.settings)
+            const routeList = readRoutes(payload.routes)
+            setRoutes(routeList)
+            setDraft(draftFrom(settings, routeList))
+            setPhase('ready')
+            return
           }
-          const detail = isObject(payload) ? textOf(payload.error) : '';
+          const detail = isObject(payload) ? textOf(payload.error) : ''
           setLoadError(
             detail === '' ? '无法读取设置（HTTP ' + String(response.status) + '）' : detail,
-          );
-          setPhase('error');
-        })();
+          )
+          setPhase('error')
+        })()
         return () => {
-          alive = false;
-        };
-      }, [reloadTick]);
+          alive = false
+        }
+      }, [reloadTick])
 
       // 最近委派是锦上添花：端点没上线（404）、形状不对、解析失败都只影响这一块。
       React.useEffect(() => {
-        let alive = true;
-        (async () => {
-          const response = await request(RECENT_PATH);
-          if (!alive) return;
-          const payload = response.data;
+        let alive = true
+        ;(async () => {
+          const response = await request(RECENT_PATH)
+          if (!alive) return
+          const payload = response.data
           if (
             response.ok !== true ||
             !isObject(payload) ||
             payload.ok !== true ||
             !Array.isArray(payload.events)
           ) {
-            setRecent(null);
-            return;
+            setRecent(null)
+            return
           }
-          setRecent(payload.events);
-        })();
+          setRecent(payload.events)
+        })()
         return () => {
-          alive = false;
-        };
-      }, [reloadTick]);
+          alive = false
+        }
+      }, [reloadTick])
 
       function patchDraft(patch) {
-        setDraft((current) => (current === null ? current : { ...current, ...patch }));
+        setDraft((current) => (current === null ? current : { ...current, ...patch }))
       }
 
       function updateRule(index, patch) {
@@ -1862,9 +1888,11 @@ window.__ModuleLoader__.load({
             ? current
             : {
                 ...current,
-                rules: current.rules.map((rule, at) => (at === index ? { ...rule, ...patch } : rule)),
+                rules: current.rules.map((rule, at) =>
+                  at === index ? { ...rule, ...patch } : rule,
+                ),
               },
-        );
+        )
       }
 
       function addRule() {
@@ -1877,8 +1905,8 @@ window.__ModuleLoader__.load({
                   { match: '', provider: '', model: '', reasoningEffort: '' },
                 ]),
               },
-        );
-        clearProbes();
+        )
+        clearProbes()
       }
 
       function removeRule(index) {
@@ -1886,8 +1914,8 @@ window.__ModuleLoader__.load({
           current === null
             ? current
             : { ...current, rules: current.rules.filter((_rule, at) => at !== index) },
-        );
-        clearProbes();
+        )
+        clearProbes()
       }
 
       /* ── 规则试算：只读预览，不写配置 ───────────────────────────────── */
@@ -1904,61 +1932,61 @@ window.__ModuleLoader__.load({
        * 结果里也不会出现 `session`。
        */
       async function probeRule(index) {
-        const rule = draft === null ? null : draft.rules[index];
-        if (rule === null || rule === undefined) return;
-        const value = textOf(probeText[index]);
-        if (value === '') return;
-        setProbeResult((current) => ({ ...current, [index]: { kind: 'loading' } }));
+        const rule = draft === null ? null : draft.rules[index]
+        if (rule === null || rule === undefined) return
+        const value = textOf(probeText[index])
+        if (value === '') return
+        setProbeResult((current) => ({ ...current, [index]: { kind: 'loading' } }))
         const query =
-          '?lead=&name=' + encodeURIComponent(value) + '&label=' + encodeURIComponent(value);
-        const response = await request(SIMULATE_PATH + query);
-        const payload = response.data;
+          '?lead=&name=' + encodeURIComponent(value) + '&label=' + encodeURIComponent(value)
+        const response = await request(SIMULATE_PATH + query)
+        const payload = response.data
         // 端点还没上线（404/501）或形状不对：给「未就绪」提示，不把它当成规则错误。
         if (response.status === 404 || response.status === 501) {
           setProbeResult((current) => ({
             ...current,
             [index]: { kind: 'unavailable', status: response.status },
-          }));
-          return;
+          }))
+          return
         }
         if (!(response.ok && isObject(payload) && payload.ok === true)) {
-          const detail = isObject(payload) ? textOf(payload.error) : '';
+          const detail = isObject(payload) ? textOf(payload.error) : ''
           setProbeResult((current) => ({
             ...current,
             [index]: {
               kind: 'error',
               text: detail === '' ? 'HTTP ' + String(response.status) : detail,
             },
-          }));
-          return;
+          }))
+          return
         }
-        const hit = textOf(payload.hit);
-        const route = readRoute(payload.route);
-        const hitKind = textOf(payload.hitKind);
+        const hit = textOf(payload.hit)
+        const route = readRoute(payload.route)
+        const hitKind = textOf(payload.hitKind)
         // route 为 null / hitKind 为 none = 会继承 Lead，这是正常结果，不是错误。
         if (route === null || hitKind === 'none' || hit === '') {
-          setProbeResult((current) => ({ ...current, [index]: { kind: 'none' } }));
-          return;
+          setProbeResult((current) => ({ ...current, [index]: { kind: 'none' } }))
+          return
         }
         setProbeResult((current) => ({
           ...current,
           [index]: { kind: 'hit', hit, route },
-        }));
+        }))
       }
 
       /** 规则增删后下标会移位，旧试算结果一律作废。 */
       function clearProbes() {
-        setProbeText({});
-        setProbeResult({});
+        setProbeText({})
+        setProbeResult({})
       }
 
       /** 规则试算结果的一行文字 + 状态类；null = 还没试算过。
        *  tone 只决定左侧图标，文字颜色由 CSS 决定（成句的话用中性字色）。 */
       function probeLine(index) {
-        const result = probeResult[index];
-        if (result === undefined) return null;
+        const result = probeResult[index]
+        if (result === undefined) return null
         if (result.kind === 'loading') {
-          return { className: 'cm-probeResult cm-probeNone', tone: 'none', text: '试算中…' };
+          return { className: 'cm-probeResult cm-probeNone', tone: 'none', text: '试算中…' }
         }
         if (result.kind === 'unavailable') {
           return {
@@ -1968,19 +1996,23 @@ window.__ModuleLoader__.load({
               '试算接口还没上线（HTTP ' +
               String(result.status) +
               '），宿主升级后可用；当前配置不受影响',
-          };
+          }
         }
         if (result.kind === 'error') {
-          return { className: 'cm-probeResult cm-probeErr', tone: 'err', text: '试算失败：' + result.text };
+          return {
+            className: 'cm-probeResult cm-probeErr',
+            tone: 'err',
+            text: '试算失败：' + result.text,
+          }
         }
         if (result.kind === 'none') {
           return {
             className: 'cm-probeResult cm-probeNone',
             tone: 'none',
             text: '不命中任何规则，将继承主 Agent',
-          };
+          }
         }
-        const effort = textOf(result.route.reasoningEffort);
+        const effort = textOf(result.route.reasoningEffort)
         return {
           className: 'cm-probeResult cm-probeHit',
           tone: 'ok',
@@ -1992,7 +2024,7 @@ window.__ModuleLoader__.load({
             '/' +
             result.route.model +
             (effort === '' ? '' : ' · 档位 ' + effort),
-        };
+        }
       }
 
       /**
@@ -2001,31 +2033,29 @@ window.__ModuleLoader__.load({
        * 说清「要么继承，要么指定」，不用先勾一个双重否定的勾选框。
        */
       function inheritFirstOptions() {
-        const options = [{ value: '', label: '继承主 Agent（默认）', hint: '不干预' }];
+        const options = [{ value: '', label: '继承主 Agent（默认）', hint: '不干预' }]
         for (const route of routes) {
           for (const model of modelsOf(routes, route.id)) {
             options.push({
               value: route.id + '|' + model.id,
               label: model.name || model.id,
               hint: route.name === route.id ? route.id : route.name,
-            });
+            })
           }
         }
-        return options;
+        return options
       }
 
       function chooseDefault(value) {
         if (value === '') {
-          setDraft((current) =>
-            current === null ? current : { ...current, useDefault: false },
-          );
-          return;
+          setDraft((current) => (current === null ? current : { ...current, useDefault: false }))
+          return
         }
-        const at = value.indexOf('|');
-        if (at <= 0) return;
-        const provider = value.slice(0, at);
-        const model = value.slice(at + 1);
-        if (provider === '' || model === '') return;
+        const at = value.indexOf('|')
+        if (at <= 0) return
+        const provider = value.slice(0, at)
+        const model = value.slice(at + 1)
+        if (provider === '' || model === '') return
         setDraft((current) => ({
           ...(current === null ? {} : current),
           useDefault: true,
@@ -2034,37 +2064,37 @@ window.__ModuleLoader__.load({
             model,
             reasoningEffort: current === null ? '' : current.defaultRoute.reasoningEffort,
           },
-        }));
+        }))
       }
 
       /** 摘要里用的短模型名：只显示模型 id，渠道放括号里更省地方。 */
       function shortModel(provider, model) {
-        if (model === '') return provider === '' ? '继承主 Agent' : provider;
-        return model;
+        if (model === '') return provider === '' ? '继承主 Agent' : provider
+        return model
       }
 
       /** 卡片头的摘要：规则几条、默认是什么。用户一眼知道当前配置的形状。 */
       function summaryText() {
-        if (draft === null) return '';
+        if (draft === null) return ''
         const count = draft.rules.filter(
           (rule) => rule.match.trim() !== '' && rule.provider !== '' && rule.model !== '',
-        ).length;
-        const rulePart = count === 0 ? '没有规则' : count + ' 条规则';
+        ).length
+        const rulePart = count === 0 ? '没有规则' : count + ' 条规则'
         const defaultPart = draft.useDefault
           ? shortModel(draft.defaultRoute.provider, draft.defaultRoute.model)
-          : '继承主 Agent';
-        const offPart = draft.enabled ? '' : ' · 已停用';
-        return rulePart + ' · 默认：' + defaultPart + offPart;
+          : '继承主 Agent'
+        const offPart = draft.enabled ? '' : ' · 已停用'
+        return rulePart + ' · 默认：' + defaultPart + offPart
       }
 
       async function save() {
-        if (draft === null || saving) return;
-        setSaving(true);
-        setFeedback(null);
-        const rules = [];
+        if (draft === null || saving) return
+        setSaving(true)
+        setFeedback(null)
+        const rules = []
         for (const rule of draft.rules) {
-          const match = rule.match.trim();
-          if (match === '' || rule.provider === '' || rule.model === '') continue;
+          const match = rule.match.trim()
+          if (match === '' || rule.provider === '' || rule.model === '') continue
           rules.push({
             match,
             provider: rule.provider,
@@ -2072,9 +2102,9 @@ window.__ModuleLoader__.load({
             ...(rule.reasoningEffort.trim() === ''
               ? {}
               : { reasoningEffort: rule.reasoningEffort.trim() }),
-          });
+          })
         }
-        const effort = draft.defaultRoute.reasoningEffort.trim();
+        const effort = draft.defaultRoute.reasoningEffort.trim()
         const defaultRoute =
           draft.useDefault && draft.defaultRoute.provider !== '' && draft.defaultRoute.model !== ''
             ? {
@@ -2082,49 +2112,46 @@ window.__ModuleLoader__.load({
                 model: draft.defaultRoute.model,
                 ...(effort === '' ? {} : { reasoningEffort: effort }),
               }
-            : null;
-        const depth = Number.parseInt(draft.maxDepth, 10);
+            : null
+        const depth = Number.parseInt(draft.maxDepth, 10)
         const body = {
           enabled: draft.enabled,
           rules,
           defaultRoute,
           maxDepth: Number.isSafeInteger(depth) ? Math.max(0, Math.min(9, depth)) : 1,
           applyToFork: draft.applyToFork,
-        };
+        }
         const response = await request(RULES_PATH, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
-        });
-        setSaving(false);
+        })
+        setSaving(false)
         if (response.ok && isObject(response.data) && response.data.ok === true) {
-          setDraft(draftFrom(readSettings(response.data.settings), routes));
+          setDraft(draftFrom(readSettings(response.data.settings), routes))
           /* 回填的规则表会丢掉空行，下标可能整体前移，旧试算结果必须作废，
              否则「命中的是这条规则」会张冠李戴。 */
-          clearProbes();
+          clearProbes()
           // 这次提交过的模型记进「最近使用」（只记真提交成功的，浏览不算）。
-          for (const rule of rules) rememberRecentModel(rule.provider, rule.model);
-          if (defaultRoute !== null) rememberRecentModel(defaultRoute.provider, defaultRoute.model);
-          setFeedback({ kind: 'ok', text: '已保存，下一次委派生效' });
-          pushToast('ok', '设置已保存，下一次委派生效');
-          return;
+          for (const rule of rules) rememberRecentModel(rule.provider, rule.model)
+          if (defaultRoute !== null) rememberRecentModel(defaultRoute.provider, defaultRoute.model)
+          setFeedback({ kind: 'ok', text: '已保存，下一次委派生效' })
+          pushToast('ok', '设置已保存，下一次委派生效')
+          return
         }
-        const message = isObject(response.data) ? textOf(response.data.error) : '';
-        const detail =
-          message === '' ? '保存失败（HTTP ' + String(response.status) + '）' : message;
-        setFeedback({ kind: 'error', text: detail });
-        pushToast('error', '设置保存失败：' + detail);
+        const message = isObject(response.data) ? textOf(response.data.error) : ''
+        const detail = message === '' ? '保存失败（HTTP ' + String(response.status) + '）' : message
+        setFeedback({ kind: 'error', text: detail })
+        pushToast('error', '设置保存失败：' + detail)
       }
 
-      function providerOptions(current) {
-        return providerChoiceList(routes);
+      function providerOptions(_current) {
+        return providerChoiceList(routes)
       }
 
       function modelOptions(provider) {
-        return modelChoiceGroups(routes, provider);
+        return modelChoiceGroups(routes, provider)
       }
-
-
 
       if (phase === 'error') {
         return h(
@@ -2146,7 +2173,7 @@ window.__ModuleLoader__.load({
               '重新加载',
             ),
           ),
-        );
+        )
       }
 
       /* 加载中：骨架 + 文字，避免卡片高度跳变。 */
@@ -2159,24 +2186,24 @@ window.__ModuleLoader__.load({
           h('div', { className: 'cm-skeleton' }),
           h('div', { className: 'cm-skeleton cm-skeletonShort' }),
           h('div', { className: 'cm-hint' }, '加载中…'),
-        );
+        )
       }
 
       /* 规则行：上排「匹配词 + 渠道 + 模型 + 档位 + 删除」，下排告出这条规则最近命中了谁。
          没有这行提示，用户根本看不出一条规则到底作用在哪个成员身上。
          档位（reasoningEffort）必须能在这里编辑：路由和档位是一条命，见 AGENTS.md。 */
       const ruleRows = draft.rules.map((rule, index) => {
-        const matched = matchesForRule(recent, rule.match);
-        const ruleModel = modelOf(routes, rule.provider, rule.model);
-        const effortList = ruleModel === null ? [] : ruleModel.efforts;
-        const effortDisabled = rule.provider === '' || rule.model === '' || effortList.length === 0;
-        const line = probeLine(index);
+        const matched = matchesForRule(recent, rule.match)
+        const ruleModel = modelOf(routes, rule.provider, rule.model)
+        const effortList = ruleModel === null ? [] : ruleModel.efforts
+        const effortDisabled = rule.provider === '' || rule.model === '' || effortList.length === 0
+        const line = probeLine(index)
         const metaText =
           rule.match.trim() === ''
             ? '填一个词，队友名或任务描述里含它就会命中'
             : matched.length === 0
               ? '还没有命中过任何成员'
-              : '最近命中：';
+              : '最近命中：'
         return h(
           'div',
           { className: 'cm-ruleCard', key: 'rule:' + String(index) },
@@ -2209,13 +2236,13 @@ window.__ModuleLoader__.load({
                 ariaLabel: '规则 provider',
                 testId: 'provider-select',
                 onChange: (value) => {
-                  const models = modelsOf(routes, value);
-                  const model = models.length > 0 ? models[0].id : '';
+                  const models = modelsOf(routes, value)
+                  const model = models.length > 0 ? models[0].id : ''
                   updateRule(index, {
                     provider: value,
                     model,
                     reasoningEffort: reconcileEffort(routes, value, model, rule.reasoningEffort),
-                  });
+                  })
                 },
               }),
             ),
@@ -2228,14 +2255,18 @@ window.__ModuleLoader__.load({
                 value: rule.model,
                 groups: modelOptions(rule.provider),
                 placeholder: '选择模型',
-                emptyHint:
-                  rule.provider === '' ? '先选渠道' : '这个渠道下没有可用模型',
+                emptyHint: rule.provider === '' ? '先选渠道' : '这个渠道下没有可用模型',
                 ariaLabel: '规则 model',
                 testId: 'model-select',
                 onChange: (value) =>
                   updateRule(index, {
                     model: value,
-                    reasoningEffort: reconcileEffort(routes, rule.provider, value, rule.reasoningEffort),
+                    reasoningEffort: reconcileEffort(
+                      routes,
+                      rule.provider,
+                      value,
+                      rule.reasoningEffort,
+                    ),
                   }),
               }),
             ),
@@ -2247,13 +2278,17 @@ window.__ModuleLoader__.load({
                 className: 'cm-effort',
                 /* 值用哨兵折算：ModelSelect 会丢掉空串值的选项，而「自动」落盘必须是空串。 */
                 value: effortSelectValue(rule.reasoningEffort),
-                options: effortChoices(effortList, ruleModel === null ? '' : ruleModel.defaultEffort),
+                options: effortChoices(
+                  effortList,
+                  ruleModel === null ? '' : ruleModel.defaultEffort,
+                ),
                 placeholder: '自动（由适配器挑）',
                 emptyHint: effortDisabled ? '该模型不声明档位' : '没有可选项',
                 ariaLabel: '规则推理档位',
                 testId: 'effort-select',
                 disabled: effortDisabled,
-                onChange: (value) => updateRule(index, { reasoningEffort: effortFromSelect(value) }),
+                onChange: (value) =>
+                  updateRule(index, { reasoningEffort: effortFromSelect(value) }),
               }),
               /* 禁用的触发器点不开弹层，提示必须留在外面，否则用户只看到灰按钮不知道为什么。 */
               effortDisabled
@@ -2304,13 +2339,13 @@ window.__ModuleLoader__.load({
               placeholder: '输入成员名或任务描述试算',
               'aria-label': '试算输入',
               onChange: (event) => {
-                const value = event.target.value;
-                setProbeText((current) => ({ ...current, [index]: value }));
+                const value = event.target.value
+                setProbeText((current) => ({ ...current, [index]: value }))
               },
               onKeyDown: (event) => {
-                if (!isObject(event) || event.key !== 'Enter') return;
-                event.preventDefault();
-                void probeRule(index);
+                if (!isObject(event) || event.key !== 'Enter') return
+                event.preventDefault()
+                void probeRule(index)
               },
             }),
             h(
@@ -2321,7 +2356,7 @@ window.__ModuleLoader__.load({
                 title: '按已保存的配置试算：还没保存的规则改动不会体现在结果里',
                 disabled: textOf(probeText[index]) === '',
                 onClick: () => {
-                  void probeRule(index);
+                  void probeRule(index)
                 },
               },
               probeResult[index] !== undefined && probeResult[index].kind === 'loading'
@@ -2344,14 +2379,14 @@ window.__ModuleLoader__.load({
                       : null,
                 h('span', null, line.text),
               ),
-        );
-      });
+        )
+      })
 
       const routeRows = (Array.isArray(recent) ? recent : []).map((event, index) => {
-        const applied = isObject(event) && isObject(event.applied) ? event.applied : null;
-        const route = routeLabel(applied);
-        const effort = effortLabel(applied);
-        const label = isObject(event) ? textOf(event.label) : '';
+        const applied = isObject(event) && isObject(event.applied) ? event.applied : null
+        const route = routeLabel(applied)
+        const effort = effortLabel(applied)
+        const label = isObject(event) ? textOf(event.label) : ''
         return h(
           'tr',
           { key: 'event:' + String(index) },
@@ -2371,17 +2406,17 @@ window.__ModuleLoader__.load({
             effort === '' ? null : h('div', { className: 'cm-sub' }, effort),
           ),
           h('td', { className: 'cm-mono' }, hitLabel(applied)),
-        );
-      });
+        )
+      })
 
-      let recentBlock = null;
+      let recentBlock = null
       if (recent === undefined) {
         recentBlock = h(
           'div',
           { className: 'cm-section' },
           h('div', { className: 'cm-sectionTitle' }, '最近委派'),
           h('div', { className: 'cm-hint' }, '加载中…'),
-        );
+        )
       } else if (Array.isArray(recent)) {
         recentBlock = h(
           'div',
@@ -2405,7 +2440,7 @@ window.__ModuleLoader__.load({
                 ),
                 h('tbody', null, routeRows),
               ),
-        );
+        )
       }
 
       return h(
@@ -2432,7 +2467,11 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'cm-switchBox' },
-            h('span', { className: 'cm-switchLabel' }, draft.enabled ? '模型路由已启用' : '模型路由已停用'),
+            h(
+              'span',
+              { className: 'cm-switchLabel' },
+              draft.enabled ? '模型路由已启用' : '模型路由已停用',
+            ),
             h(
               'button',
               {
@@ -2471,7 +2510,9 @@ window.__ModuleLoader__.load({
             h('span', { className: 'cm-fieldLabel' }, '默认模型'),
             h(ModelSelect, {
               className: 'cm-defaultSel',
-              value: draft.useDefault ? draft.defaultRoute.provider + '|' + draft.defaultRoute.model : '',
+              value: draft.useDefault
+                ? draft.defaultRoute.provider + '|' + draft.defaultRoute.model
+                : '',
               options: inheritFirstOptions(),
               placeholder: '继承主 Agent（默认）',
               emptyHint: '没有可用的渠道（LLM 服务未就绪）',
@@ -2499,20 +2540,12 @@ window.__ModuleLoader__.load({
             '队友名或任务描述里出现这个词，就用这条模型；名字比描述优先，不区分大小写。',
           ),
           draft.rules.length === 0
-            ? h(
-                'div',
-                { className: 'cm-empty' },
-                '还没有规则，所有成员都按上面那个默认模型走。',
-              )
+            ? h('div', { className: 'cm-empty' }, '还没有规则，所有成员都按上面那个默认模型走。')
             : h('div', { className: 'cm-rules' }, ruleRows),
           h(
             'div',
             { className: 'cm-row' },
-            h(
-              'button',
-              { type: 'button', className: 'cm-btn', onClick: addRule },
-              '＋ 添加规则',
-            ),
+            h('button', { type: 'button', className: 'cm-btn', onClick: addRule }, '＋ 添加规则'),
           ),
         ),
 
@@ -2567,7 +2600,7 @@ window.__ModuleLoader__.load({
               className: 'cm-btn cm-btnPrimary',
               disabled: saving,
               onClick: () => {
-                void save();
+                void save()
               },
             },
             saving ? '保存中…' : '保存',
@@ -2583,11 +2616,11 @@ window.__ModuleLoader__.load({
         ),
 
         recentBlock,
-      );
+      )
     }
 
     function Panel() {
-      return h(ErrorBoundary, null, h(Body, null));
+      return h(ErrorBoundary, null, h(Body, null))
     }
 
     /* ── toast 层：注册进框架的 shell.overlay，关掉面板也还在 ─────────────── */
@@ -2600,8 +2633,8 @@ window.__ModuleLoader__.load({
      * 谁想接点击谁自己开。
      */
     function ToastLayer() {
-      const items = useToasts();
-      if (items.length === 0) return null;
+      const items = useToasts()
+      if (items.length === 0) return null
       return h(
         'div',
         { className: 'cmt-layer' },
@@ -2615,9 +2648,7 @@ window.__ModuleLoader__.load({
               role: 'status',
               'aria-live': item.kind === 'error' ? 'assertive' : 'polite',
             },
-            item.kind === 'error'
-              ? errGlyph('cmt-icon')
-              : okGlyph('cmt-icon'),
+            item.kind === 'error' ? errGlyph('cmt-icon') : okGlyph('cmt-icon'),
             h('span', { className: 'cmt-text' }, item.text),
             h(
               'button',
@@ -2632,7 +2663,7 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
-      );
+      )
     }
 
     /* ── 对话头部：点成员换模型 ───────────────────────────────────────────── */
@@ -2645,14 +2676,14 @@ window.__ModuleLoader__.load({
      * 缺席走 PickerBody(sessionId)，在场走 PickerWithSession。
      */
     function PickerAction(props) {
-      const seats = isObject(props) ? props : {};
+      const seats = isObject(props) ? props : {}
       return h(
         ErrorBoundary,
         null,
         typeof seats.useSession === 'function'
           ? h(PickerWithSession, seats)
           : h(PickerBody, { lead: textOf(seats.sessionId) }),
-      );
+      )
     }
 
     function PickerWithSession(props) {
@@ -2660,40 +2691,40 @@ window.__ModuleLoader__.load({
         isObject(snapshot) && isObject(snapshot.subagent) && isObject(snapshot.subagent.address)
           ? snapshot.subagent.address.parentSessionId
           : undefined,
-      );
-      const lead = textOf(parent) !== '' ? textOf(parent) : textOf(props.sessionId);
-      return h(PickerBody, { lead });
+      )
+      const lead = textOf(parent) !== '' ? textOf(parent) : textOf(props.sessionId)
+      return h(PickerBody, { lead })
     }
 
     function PickerBody(props) {
-      const lead = textOf(isObject(props) ? props.lead : '');
-      const [open, setOpen] = React.useState(false);
-      const [phase, setPhase] = React.useState('idle'); // idle | loading | ready | error
-      const [loadError, setLoadError] = React.useState('');
-      const [members, setMembers] = React.useState([]);
-      const [routes, setRoutes] = React.useState([]);
+      const lead = textOf(isObject(props) ? props.lead : '')
+      const [open, setOpen] = React.useState(false)
+      const [phase, setPhase] = React.useState('idle') // idle | loading | ready | error
+      const [loadError, setLoadError] = React.useState('')
+      const [members, setMembers] = React.useState([])
+      const [routes, setRoutes] = React.useState([])
       /* 点名表：存的是 `settings.members` 的**全部键**（含已结束成员），不是成员列表。
          成员列表里看不见的残留只能从这里清，否则永远删不掉。 */
-      const [fixedRows, setFixedRows] = React.useState([]);
-      const [pinsOpen, setPinsOpen] = React.useState(false);
-      const [pinsBusy, setPinsBusy] = React.useState('');
-      const [pinsConfirm, setPinsConfirm] = React.useState(false);
+      const [fixedRows, setFixedRows] = React.useState([])
+      const [pinsOpen, setPinsOpen] = React.useState(false)
+      const [pinsBusy, setPinsBusy] = React.useState('')
+      const [pinsConfirm, setPinsConfirm] = React.useState(false)
       /* 最近换路由失败（宿主在 `/state`、`/members`、`/rules` 下发）。只读展示，不回写。 */
-      const [lastErrors, setLastErrors] = React.useState([]);
-      const [errorsOpen, setErrorsOpen] = React.useState(false);
+      const [lastErrors, setLastErrors] = React.useState([])
+      const [errorsOpen, setErrorsOpen] = React.useState(false)
       /* 关掉红条时记住当时最新一条的时间：只有**更新的**失败才把它顶回来。 */
-      const [errorsHiddenAt, setErrorsHiddenAt] = React.useState(0);
+      const [errorsHiddenAt, setErrorsHiddenAt] = React.useState(0)
       // 「本对话默认」：首次创建时回答的那条；null = 没设（继承主 Agent）。
-      const [sessionDefault, setSessionDefault] = React.useState(null);
-      const [expanded, setExpanded] = React.useState('');
-      const [draft, setDraft] = React.useState({ provider: '', model: '', effort: '' });
-      const [busy, setBusy] = React.useState('');
-      const [notice, setNotice] = React.useState(null);
-      const [anchor, setAnchor] = React.useState(null);
-      const [reloadTick, setReloadTick] = React.useState(0);
+      const [sessionDefault, setSessionDefault] = React.useState(null)
+      const [expanded, setExpanded] = React.useState('')
+      const [draft, setDraft] = React.useState({ provider: '', model: '', effort: '' })
+      const [busy, setBusy] = React.useState('')
+      const [notice, setNotice] = React.useState(null)
+      const [anchor, setAnchor] = React.useState(null)
+      const [reloadTick, setReloadTick] = React.useState(0)
       /* 新建表单：面板默认收起，避免挡住成员列表；新建失败/成功后仍留在原地。 */
-      const [createOpen, setCreateOpen] = React.useState(false);
-      const [kind, setKind] = React.useState('teammate');
+      const [createOpen, setCreateOpen] = React.useState(false)
+      const [kind, setKind] = React.useState('teammate')
       const [form, setForm] = React.useState({
         name: '',
         description: '',
@@ -2701,48 +2732,50 @@ window.__ModuleLoader__.load({
         provider: '',
         model: '',
         effort: '',
-      });
-      const [formError, setFormError] = React.useState('');
-      const [creating, setCreating] = React.useState(false);
+      })
+      const [formError, setFormError] = React.useState('')
+      const [creating, setCreating] = React.useState(false)
       /* 批量条：常驻一行，不经折叠；`bulk` 是选择，「全部恢复继承」复用 route: null。 */
-      const [bulk, setBulk] = React.useState({ provider: '', model: '', effort: '' });
-      const [bulkBusy, setBulkBusy] = React.useState(false);
-      const [bulkError, setBulkError] = React.useState('');
-      const [bulkResult, setBulkResult] = React.useState(null);
+      const [bulk, setBulk] = React.useState({ provider: '', model: '', effort: '' })
+      const [bulkBusy, setBulkBusy] = React.useState(false)
+      const [bulkError, setBulkError] = React.useState('')
+      const [bulkResult, setBulkResult] = React.useState(null)
       /* 批量二次确认：`{ route, text }`；route 为 null 表示「全部恢复继承」；null = 没有待确认的操作。 */
-      const [bulkConfirm, setBulkConfirm] = React.useState(null);
+      const [bulkConfirm, setBulkConfirm] = React.useState(null)
       /* 批量撤销：应用成功后 5 秒内有效，携带应用**前**逐个成员的路由快照。 */
-      const [bulkUndo, setBulkUndo] = React.useState(null);
-      const [, setUndoTick] = React.useState(0);
-      const rootRef = React.useRef(null);
-      const triggerRef = React.useRef(null);
+      const [bulkUndo, setBulkUndo] = React.useState(null)
+      const [, setUndoTick] = React.useState(0)
+      const rootRef = React.useRef(null)
+      const triggerRef = React.useRef(null)
 
       /* 成员行的「恢复继承」按钮只看点名表里真的有键的名字；派生而不是再存一份，
          免得两处状态各走各的。 */
-      const fixedNames = fixedRows.filter((row) => row.valid).map((row) => row.key);
+      const fixedNames = fixedRows.filter((row) => row.valid).map((row) => row.key)
 
       // 数据面：只在打开面板时取，避免每个会话一进来就多发一个请求。
       React.useEffect(() => {
-        if (!open) return undefined;
-        let alive = true;
+        if (!open) return undefined
+        let alive = true
         // 刷新（新建成功后的补拉）不清空已有内容：先显示旧列表，回来了再换。
-        setPhase((current) => (current === 'ready' ? current : 'loading'));
-        setLoadError('');
-        (async () => {
-          const response = await request(MEMBERS_PATH + '?lead=' + encodeURIComponent(lead));
-          if (!alive) return;
-          const payload = response.data;
+        setPhase((current) => (current === 'ready' ? current : 'loading'))
+        setLoadError('')
+        ;(async () => {
+          const response = await request(MEMBERS_PATH + '?lead=' + encodeURIComponent(lead))
+          if (!alive) return
+          const payload = response.data
           if (response.ok && isObject(payload) && payload.ok === true) {
-            const routeList = readRoutes(payload.routes);
-            setMembers(readMemberList(payload.members));
-            setRoutes(routeList);
+            const routeList = readRoutes(payload.routes)
+            setMembers(readMemberList(payload.members))
+            setRoutes(routeList)
             setFixedRows(
               readFixedEntries(isObject(payload.settings) ? payload.settings.members : undefined),
-            );
-            setLastErrors(readErrors(payload.lastErrors));
+            )
+            setLastErrors(readErrors(payload.lastErrors))
             // 「本对话默认」：首次创建时回答的那个选择，这里回读以便显示/清除。
-            const sessionRoute = isObject(payload.settings) ? payload.settings.sessionRoute : undefined;
-            const route = isObject(sessionRoute) ? sessionRoute : null;
+            const sessionRoute = isObject(payload.settings)
+              ? payload.settings.sessionRoute
+              : undefined
+            const route = isObject(sessionRoute) ? sessionRoute : null
             setSessionDefault(
               route === null
                 ? null
@@ -2751,172 +2784,170 @@ window.__ModuleLoader__.load({
                     model: textOf(route.model),
                     reasoningEffort: textOf(route.reasoningEffort),
                   },
-            );
+            )
             // 表单的 provider/model 留空时补一个可用的，省掉用户第一次点两次下拉。
             setForm((current) => {
-              if (current.provider !== '') return current;
-              const fallback = firstUsableRoute(routeList);
-              if (fallback === null) return current;
-              return { ...current, provider: fallback.provider, model: fallback.model };
-            });
+              if (current.provider !== '') return current
+              const fallback = firstUsableRoute(routeList)
+              if (fallback === null) return current
+              return { ...current, provider: fallback.provider, model: fallback.model }
+            })
             setBulk((current) => {
-              if (current.provider !== '') return current;
-              const fallback = firstUsableRoute(routeList);
-              if (fallback === null) return current;
-              return { ...current, provider: fallback.provider, model: fallback.model };
-            });
-            setPhase('ready');
-            return;
+              if (current.provider !== '') return current
+              const fallback = firstUsableRoute(routeList)
+              if (fallback === null) return current
+              return { ...current, provider: fallback.provider, model: fallback.model }
+            })
+            setPhase('ready')
+            return
           }
-          const detail = isObject(payload) ? textOf(payload.error) : '';
+          const detail = isObject(payload) ? textOf(payload.error) : ''
           setLoadError(
-            detail === ''
-              ? '无法读取成员列表（HTTP ' + String(response.status) + '）'
-              : detail,
-          );
-          setPhase('error');
-        })();
+            detail === '' ? '无法读取成员列表（HTTP ' + String(response.status) + '）' : detail,
+          )
+          setPhase('error')
+        })()
         return () => {
-          alive = false;
-        };
-      }, [open, lead, reloadTick]);
+          alive = false
+        }
+      }, [open, lead, reloadTick])
 
       // 外部点击 / Escape 关闭；视口变化时重新贴住触发按钮（面板不溢出）。
       React.useEffect(() => {
-        if (!open) return undefined;
+        if (!open) return undefined
         const measure = () => {
-          const trigger = triggerRef.current;
+          const trigger = triggerRef.current
           if (
             trigger === null ||
             trigger === undefined ||
             typeof trigger.getBoundingClientRect !== 'function'
           ) {
-            return;
+            return
           }
           if (
             typeof window === 'undefined' ||
             !Number.isFinite(window.innerWidth) ||
             !Number.isFinite(window.innerHeight)
           ) {
-            return;
+            return
           }
-          const rect = trigger.getBoundingClientRect();
+          const rect = trigger.getBoundingClientRect()
           /* 420~460：面板里有一条「渠道 / 模型 / 档位」三档并排的批量行，
              360px 时服务下拉只剩 99px，`cpa-workbuddy` 会被截掉。 */
-          const width = Math.min(460, Math.max(300, window.innerWidth - 24));
-          const left = Math.max(
-            12,
-            Math.min(rect.right - width, window.innerWidth - width - 12),
-          );
-          const below = window.innerHeight - rect.bottom - 12;
-          const above = rect.top - 12;
-          const up = below < 240 && above > below;
+          const width = Math.min(460, Math.max(300, window.innerWidth - 24))
+          const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))
+          const below = window.innerHeight - rect.bottom - 12
+          const above = rect.top - 12
+          const up = below < 240 && above > below
           /* 头部固定不滚，可视高度全部留给内容，所以上限放到 520（原先 360 太紧）。 */
-          const maxHeight = Math.max(200, Math.min(520, up ? above : below));
-          const top = up ? Math.max(12, rect.top - 6 - maxHeight) : rect.bottom + 6;
-          setAnchor({ top, left, width, maxHeight });
-        };
-        measure();
+          const maxHeight = Math.max(200, Math.min(520, up ? above : below))
+          const top = up ? Math.max(12, rect.top - 6 - maxHeight) : rect.bottom + 6
+          setAnchor({ top, left, width, maxHeight })
+        }
+        measure()
 
         const onKeyDown = (event) => {
-          if (isObject(event) && event.key === 'Escape') setOpen(false);
-        };
+          if (isObject(event) && event.key === 'Escape') setOpen(false)
+        }
         const onPointerDown = (event) => {
-          const root = rootRef.current;
+          const root = rootRef.current
           if (root !== null && typeof root.contains === 'function' && root.contains(event.target)) {
-            return;
+            return
           }
-          setOpen(false);
-        };
+          setOpen(false)
+        }
 
-        let detachWindow = () => {};
+        let detachWindow = () => {}
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-          document.addEventListener('mousedown', onPointerDown, true);
-          document.addEventListener('keydown', onKeyDown);
+          document.addEventListener('mousedown', onPointerDown, true)
+          document.addEventListener('keydown', onKeyDown)
         }
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-          window.addEventListener('resize', measure);
-          window.addEventListener('scroll', measure, true);
+          window.addEventListener('resize', measure)
+          window.addEventListener('scroll', measure, true)
           detachWindow = () => {
-            window.removeEventListener('resize', measure);
-            window.removeEventListener('scroll', measure, true);
-          };
+            window.removeEventListener('resize', measure)
+            window.removeEventListener('scroll', measure, true)
+          }
         }
         return () => {
-          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-            document.removeEventListener('mousedown', onPointerDown, true);
-            document.removeEventListener('keydown', onKeyDown);
+          if (
+            typeof document !== 'undefined' &&
+            typeof document.removeEventListener === 'function'
+          ) {
+            document.removeEventListener('mousedown', onPointerDown, true)
+            document.removeEventListener('keydown', onKeyDown)
           }
-          detachWindow();
-        };
-      }, [open]);
+          detachWindow()
+        }
+      }, [open])
 
       // 换会话就收起，避免面板跨会话残留。
       React.useEffect(() => {
-        setOpen(false);
-        setExpanded('');
-        setNotice(null);
-      }, [lead]);
+        setOpen(false)
+        setExpanded('')
+        setNotice(null)
+      }, [lead])
 
       // 短暂提示：2.6 秒后自动消失，卸载/替换时清定时器。
       React.useEffect(() => {
-        if (notice === null) return undefined;
-        const timer = setTimeout(() => setNotice(null), 2600);
-        return () => clearTimeout(timer);
-      }, [notice]);
+        if (notice === null) return undefined
+        const timer = setTimeout(() => setNotice(null), 2600)
+        return () => clearTimeout(timer)
+      }, [notice])
 
       /* 撤销窗口：到点就撤掉按钮；窗口内每 250ms 抖一下 state，好让「（4s）」倒计时动。
          不用 CSS 动画算时间——按钮得真的消失，不能只是看起来淡了。 */
       React.useEffect(() => {
-        if (bulkUndo === null) return undefined;
-        const left = bulkUndo.expiresAt - Date.now();
-        const expiry = setTimeout(() => setBulkUndo(null), Math.max(0, left));
-        const ticker = setInterval(() => setUndoTick((tick) => tick + 1), 250);
+        if (bulkUndo === null) return undefined
+        const left = bulkUndo.expiresAt - Date.now()
+        const expiry = setTimeout(() => setBulkUndo(null), Math.max(0, left))
+        const ticker = setInterval(() => setUndoTick((tick) => tick + 1), 250)
         return () => {
-          clearTimeout(expiry);
-          clearInterval(ticker);
-        };
-      }, [bulkUndo]);
+          clearTimeout(expiry)
+          clearInterval(ticker)
+        }
+      }, [bulkUndo])
 
       /** 撤销剩余秒数（向上取整，最低 0）；没有撤销窗口时给 0。 */
       function undoSecondsLeft() {
-        if (bulkUndo === null) return 0;
-        return Math.max(0, Math.ceil((bulkUndo.expiresAt - Date.now()) / 1000));
+        if (bulkUndo === null) return 0
+        return Math.max(0, Math.ceil((bulkUndo.expiresAt - Date.now()) / 1000))
       }
 
       function toggleRow(member) {
-        const key = memberKey(member);
+        const key = memberKey(member)
         if (expanded === key) {
-          setExpanded('');
-          return;
+          setExpanded('')
+          return
         }
-        setExpanded(key);
-        setNotice(null);
+        setExpanded(key)
+        setNotice(null)
         // 草稿取「当前显示的路由」：pending 的成员显示的正是点名表里的设定值，
         // 这里必须沿用它，不能因为没在运行就退回空选择（那会让用户以为设定丢了）。
         setDraft({
           provider: member.provider,
           model: member.model,
           effort: member.reasoningEffort,
-        });
+        })
       }
 
       function patchDraft(patch) {
-        setDraft((current) => ({ ...current, ...patch }));
+        setDraft((current) => ({ ...current, ...patch }))
       }
 
       function applyPayload(payload, target, route) {
         if (isObject(payload) && isObject(payload.settings)) {
-          setFixedRows(readFixedEntries(payload.settings.members));
+          setFixedRows(readFixedEntries(payload.settings.members))
         }
         /* 失败榜跟着每次回包刷新：换模型失败的那一下，红条要立刻出现，
            不能等用户关掉再打开面板。响应没带这个字段时保持原样（老宿主）。 */
         if (isObject(payload) && Array.isArray(payload.lastErrors)) {
-          setLastErrors(readErrors(payload.lastErrors));
+          setLastErrors(readErrors(payload.lastErrors))
         }
         if (isObject(payload) && Array.isArray(payload.members)) {
-          setMembers(readMemberList(payload.members));
-          return;
+          setMembers(readMemberList(payload.members))
+          return
         }
         // 响应没带成员表时至少把这一行改掉，界面不能停在旧值上。
         setMembers((current) =>
@@ -2930,84 +2961,82 @@ window.__ModuleLoader__.load({
                 }
               : item,
           ),
-        );
+        )
       }
 
       async function submit(member) {
-        if (busy !== '') return;
-        const provider = draft.provider;
-        const model = draft.model;
-        if (provider === '' || model === '') return;
-        const key = memberKey(member);
-        const effort = draft.effort.trim();
+        if (busy !== '') return
+        const provider = draft.provider
+        const model = draft.model
+        if (provider === '' || model === '') return
+        const key = memberKey(member)
+        const effort = draft.effort.trim()
         const route = {
           provider,
           model,
           ...(effort === '' ? {} : { reasoningEffort: effort }),
-        };
-        setBusy(key);
+        }
+        setBusy(key)
         const body = {
           ...(member.isMember && member.name !== ''
             ? { name: member.name }
             : { childId: member.childId }),
           route,
           lead,
-        };
+        }
         const response = await request(MEMBER_SET_PATH, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
-        });
-        setBusy('');
-        const payload = response.data;
+        })
+        setBusy('')
+        const payload = response.data
         if (!(response.ok && isObject(payload) && payload.ok === true)) {
-          const detail = isObject(payload) ? textOf(payload.error) : '';
-          const text = detail === '' ? '应用失败（HTTP ' + String(response.status) + '）' : detail;
-          setNotice({ kind: 'error', text });
-          pushToast('error', '换模型失败：' + text);
-          return;
+          const detail = isObject(payload) ? textOf(payload.error) : ''
+          const text = detail === '' ? '应用失败（HTTP ' + String(response.status) + '）' : detail
+          setNotice({ kind: 'error', text })
+          pushToast('error', '换模型失败：' + text)
+          return
         }
-        applyPayload(payload, member, route);
-        const applied = Array.isArray(payload.applied) ? payload.applied : [];
-        setExpanded('');
-        const who = member.name === '' ? '子智能体' : member.name;
-        const target = provider + '/' + model;
+        applyPayload(payload, member, route)
+        const applied = Array.isArray(payload.applied) ? payload.applied : []
+        setExpanded('')
+        const who = member.name === '' ? '子智能体' : member.name
+        const target = provider + '/' + model
         setNotice({
           kind: 'ok',
           text: applied.length === 0 ? '已保存，下次唤醒该成员时生效（不需要重启）' : '已生效',
-        });
-        rememberRecentModel(provider, model);
+        })
+        rememberRecentModel(provider, model)
         pushToast(
           'ok',
           applied.length === 0
             ? who + ' 已记为 ' + target + '，下次唤醒时生效'
             : who + ' 已换成 ' + target,
-        );
+        )
       }
 
       /* ── 本对话默认：一次选好，这个对话里派活都按它，不再询问 ─────────── */
 
       /** 合并成「渠道 + 模型」的下拉项，第一项是「继承主 Agent」（值空串）。 */
       function sessionOptions() {
-        const options = [
-          { value: '', label: '继承主 Agent', hint: '不干预，用我当前的模型' },
-        ];
+        const options = [{ value: '', label: '继承主 Agent', hint: '不干预，用我当前的模型' }]
         for (const route of routes) {
           for (const model of modelsOf(routes, route.id)) {
             options.push({
               value: route.id + '|' + model.id,
               label: model.name || model.id,
               hint: route.name === route.id ? route.id : route.name,
-            });
+            })
           }
         }
-        return options;
+        return options
       }
 
       function sessionValue() {
-        if (sessionDefault === null) return '';
-        if (sessionDefault.provider === '' || sessionDefault.model === '') return '';
-        return sessionDefault.provider + '|' + sessionDefault.model;
+        if (sessionDefault === null) return ''
+        if (sessionDefault.provider === '' || sessionDefault.model === '') return ''
+        return sessionDefault.provider + '|' + sessionDefault.model
       }
 
       /**
@@ -3015,33 +3044,33 @@ window.__ModuleLoader__.load({
        * 一起清掉 —— 于是下次派活又会问一遍（这是重置语义）。
        */
       async function chooseSessionDefault(value) {
-        if (busy !== '') return;
-        let body = { lead, route: null };
+        if (busy !== '') return
+        let body = { lead, route: null }
         if (value !== '') {
-          const at = value.indexOf('|');
-          if (at <= 0) return;
-          const provider = value.slice(0, at);
-          const model = value.slice(at + 1);
-          if (provider === '' || model === '') return;
-          body = { lead, route: { provider, model } };
+          const at = value.indexOf('|')
+          if (at <= 0) return
+          const provider = value.slice(0, at)
+          const model = value.slice(at + 1)
+          if (provider === '' || model === '') return
+          body = { lead, route: { provider, model } }
         }
-        setBusy('session');
+        setBusy('session')
         const response = await request(SESSION_PATH, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
-        });
-        setBusy('');
-        const payload = response.data;
+        })
+        setBusy('')
+        const payload = response.data
         if (!(response.ok && isObject(payload) && payload.ok === true)) {
-          const detail = isObject(payload) ? textOf(payload.error) : '';
+          const detail = isObject(payload) ? textOf(payload.error) : ''
           setNotice({
             kind: 'error',
             text: detail === '' ? '保存失败（HTTP ' + String(response.status) + '）' : detail,
-          });
-          return;
+          })
+          return
         }
-        const route = isObject(payload.sessionRoute) ? payload.sessionRoute : null;
+        const route = isObject(payload.sessionRoute) ? payload.sessionRoute : null
         setSessionDefault(
           route === null
             ? null
@@ -3050,43 +3079,44 @@ window.__ModuleLoader__.load({
                 model: textOf(route.model),
                 reasoningEffort: textOf(route.reasoningEffort),
               },
-        );
+        )
         setNotice({
           kind: 'ok',
           text:
             route === null
               ? '已改为继承主 Agent，取消了这个对话的默认'
               : '本对话默认已设定，之后派活不再询问',
-        });
+        })
       }
 
       async function clearRoute(member) {
-        if (busy !== '') return;
-        if (!(member.isMember && member.name !== '')) return;
-        const key = memberKey(member);
-        setBusy(key);
+        if (busy !== '') return
+        if (!(member.isMember && member.name !== '')) return
+        const key = memberKey(member)
+        setBusy(key)
         const response = await request(MEMBER_SET_PATH, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ name: member.name, route: null, lead }),
-        });
-        setBusy('');
-        const payload = response.data;
+        })
+        setBusy('')
+        const payload = response.data
         if (!(response.ok && isObject(payload) && payload.ok === true)) {
-          const detail = isObject(payload) ? textOf(payload.error) : '';
-          const text = detail === '' ? '恢复失败（HTTP ' + String(response.status) + '）' : detail;
-          setNotice({ kind: 'error', text });
-          pushToast('error', '恢复继承失败（' + member.name + '）：' + text);
-          return;
+          const detail = isObject(payload) ? textOf(payload.error) : ''
+          const text = detail === '' ? '恢复失败（HTTP ' + String(response.status) + '）' : detail
+          setNotice({ kind: 'error', text })
+          pushToast('error', '恢复继承失败（' + member.name + '）：' + text)
+          return
         }
-        applyPayload(payload, member, null);
-        const applied = Array.isArray(payload.applied) ? payload.applied : [];
-        setExpanded('');
+        applyPayload(payload, member, null)
+        const applied = Array.isArray(payload.applied) ? payload.applied : []
+        setExpanded('')
         setNotice({
           kind: 'ok',
-          text: applied.length === 0 ? '已恢复继承，下次唤醒该成员时生效（不需要重启）' : '已恢复继承',
-        });
-        pushToast('ok', member.name + ' 已恢复继承');
+          text:
+            applied.length === 0 ? '已恢复继承，下次唤醒该成员时生效（不需要重启）' : '已恢复继承',
+        })
+        pushToast('ok', member.name + ' 已恢复继承')
       }
 
       /* ── 点名表管理：清掉已经结束的成员留下的残留 ─────────────────────── */
@@ -3099,69 +3129,69 @@ window.__ModuleLoader__.load({
        * 不用新增端点，也不区分这个成员现在还在不在。
        */
       async function clearPinned(key) {
-        if (pinsBusy !== '' || busy !== '' || key === '') return;
-        setPinsBusy(key);
+        if (pinsBusy !== '' || busy !== '' || key === '') return
+        setPinsBusy(key)
         const response = await request(MEMBER_SET_PATH, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ name: key, route: null, lead }),
-        });
-        setPinsBusy('');
-        const payload = response.data;
+        })
+        setPinsBusy('')
+        const payload = response.data
         if (!(response.ok && isObject(payload) && payload.ok === true)) {
-          const detail = isObject(payload) ? textOf(payload.error) : '';
-          const text = detail === '' ? '恢复失败（HTTP ' + String(response.status) + '）' : detail;
-          setNotice({ kind: 'error', text });
-          pushToast('error', '点名表清理失败（' + key + '）：' + text);
-          return;
+          const detail = isObject(payload) ? textOf(payload.error) : ''
+          const text = detail === '' ? '恢复失败（HTTP ' + String(response.status) + '）' : detail
+          setNotice({ kind: 'error', text })
+          pushToast('error', '点名表清理失败（' + key + '）：' + text)
+          return
         }
         if (isObject(payload.settings) && isObject(payload.settings.members)) {
-          setFixedRows(readFixedEntries(payload.settings.members));
+          setFixedRows(readFixedEntries(payload.settings.members))
         } else {
           // 响应没带点名表时至少把这一行抹掉，界面不能停在旧值上。
-          setFixedRows((current) => current.filter((row) => row.key !== key));
+          setFixedRows((current) => current.filter((row) => row.key !== key))
         }
-        if (Array.isArray(payload.members)) setMembers(readMemberList(payload.members));
-        setNotice({ kind: 'ok', text: '已恢复继承：' + key });
-        pushToast('ok', '已恢复继承：' + key);
+        if (Array.isArray(payload.members)) setMembers(readMemberList(payload.members))
+        setNotice({ kind: 'ok', text: '已恢复继承：' + key })
+        pushToast('ok', '已恢复继承：' + key)
       }
 
       /** 清空整张点名表：逐条 `route: null`，串行发（宿主每次都要落盘）。 */
       async function clearAllPinned() {
-        if (pinsBusy !== '' || busy !== '') return;
-        const keys = fixedRows.map((row) => row.key);
-        setPinsConfirm(false);
-        if (keys.length === 0) return;
-        setPinsBusy('*');
-        setNotice(null);
-        let removed = 0;
-        let failedCount = 0;
-        let lastMembers = null;
-        let lastSettings = null;
+        if (pinsBusy !== '' || busy !== '') return
+        const keys = fixedRows.map((row) => row.key)
+        setPinsConfirm(false)
+        if (keys.length === 0) return
+        setPinsBusy('*')
+        setNotice(null)
+        let removed = 0
+        let failedCount = 0
+        let lastMembers = null
+        let lastSettings = null
         for (const key of keys) {
           const response = await request(MEMBER_SET_PATH, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ name: key, route: null, lead }),
-          });
-          const payload = response.data;
+          })
+          const payload = response.data
           if (!(response.ok && isObject(payload) && payload.ok === true)) {
-            failedCount += 1;
-            continue;
+            failedCount += 1
+            continue
           }
-          removed += 1;
-          if (Array.isArray(payload.members)) lastMembers = payload.members;
+          removed += 1
+          if (Array.isArray(payload.members)) lastMembers = payload.members
           if (isObject(payload.settings) && isObject(payload.settings.members)) {
-            lastSettings = payload.settings.members;
+            lastSettings = payload.settings.members
           }
         }
-        setPinsBusy('');
-        if (lastSettings !== null) setFixedRows(readFixedEntries(lastSettings));
+        setPinsBusy('')
+        if (lastSettings !== null) setFixedRows(readFixedEntries(lastSettings))
         if (lastMembers !== null) {
-          setMembers(readMemberList(lastMembers));
-          setPhase('ready');
+          setMembers(readMemberList(lastMembers))
+          setPhase('ready')
         } else {
-          setReloadTick((tick) => tick + 1);
+          setReloadTick((tick) => tick + 1)
         }
         setNotice({
           kind: failedCount === 0 ? 'ok' : 'error',
@@ -3169,42 +3199,42 @@ window.__ModuleLoader__.load({
             failedCount === 0
               ? '已清空 ' + String(removed) + ' 条点名'
               : '清掉 ' + String(removed) + ' 条，' + String(failedCount) + ' 条失败',
-        });
+        })
       }
 
       /* ── 新建队友 / 子智能体 ─────────────────────────────────────────── */
 
       function patchForm(patch) {
-        setForm((current) => ({ ...current, ...patch }));
+        setForm((current) => ({ ...current, ...patch }))
       }
 
       /** 名字只在 teammate 时校验；子智能体不需要名字。 */
       function nameInvalid() {
-        if (kind !== 'teammate') return false;
-        return !TEAMMATE_NAME_RE.test(form.name.trim());
+        if (kind !== 'teammate') return false
+        return !TEAMMATE_NAME_RE.test(form.name.trim())
       }
 
       function createDisabled() {
-        if (creating) return true;
-        if (form.description.trim() === '') return true;
-        if (form.prompt.trim() === '') return true;
-        if (form.provider === '' || form.model === '') return true;
-        return nameInvalid();
+        if (creating) return true
+        if (form.description.trim() === '') return true
+        if (form.prompt.trim() === '') return true
+        if (form.provider === '' || form.model === '') return true
+        return nameInvalid()
       }
 
       async function create() {
-        if (creating || createDisabled()) return;
-        const name = form.name.trim();
-        const description = form.description.trim();
-        const prompt = form.prompt.trim();
-        const effort = form.effort.trim();
+        if (creating || createDisabled()) return
+        const name = form.name.trim()
+        const description = form.description.trim()
+        const prompt = form.prompt.trim()
+        const effort = form.effort.trim()
         const route = {
           provider: form.provider,
           model: form.model,
           ...(effort === '' ? {} : { reasoningEffort: effort }),
-        };
-        setCreating(true);
-        setFormError('');
+        }
+        setCreating(true)
+        setFormError('')
         const response = await request(SPAWN_PATH, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -3216,36 +3246,36 @@ window.__ModuleLoader__.load({
             prompt,
             route,
           }),
-        });
-        setCreating(false);
-        const payload = response.data;
+        })
+        setCreating(false)
+        const payload = response.data
         if (!(response.ok && isObject(payload) && payload.ok === true)) {
           // 失败不清空输入：用户要能改一个字再试。error 文本原样显示。
-          const detail = isObject(payload) ? textOf(payload.error) : '';
-          setFormError(detail === '' ? '创建失败（HTTP ' + String(response.status) + '）' : detail);
-          return;
+          const detail = isObject(payload) ? textOf(payload.error) : ''
+          setFormError(detail === '' ? '创建失败（HTTP ' + String(response.status) + '）' : detail)
+          return
         }
         // 成功：清掉文本字段，保留 provider/model，方便连建第二个。
-        setForm((current) => ({ ...current, name: '', description: '', prompt: '', effort: '' }));
-        setFormError('');
-        setNotice({ kind: 'ok', text: '已创建' });
+        setForm((current) => ({ ...current, name: '', description: '', prompt: '', effort: '' }))
+        setFormError('')
+        setNotice({ kind: 'ok', text: '已创建' })
         if (isObject(payload) && Array.isArray(payload.members)) {
-          setMembers(readMemberList(payload.members));
-          setPhase('ready');
-          return;
+          setMembers(readMemberList(payload.members))
+          setPhase('ready')
+          return
         }
         // 响应没带成员表（或面板此前是空态）时重新拉一次，保证新成员出现在列表里。
-        setReloadTick((tick) => tick + 1);
+        setReloadTick((tick) => tick + 1)
       }
 
       /* ── 批量：把本会话全部成员换成同一个模型 ───────────────────────── */
 
       function patchBulk(patch) {
-        setBulk((current) => ({ ...current, ...patch }));
-        setBulkResult(null);
-        setBulkError('');
+        setBulk((current) => ({ ...current, ...patch }))
+        setBulkResult(null)
+        setBulkError('')
         // 改了选择就把待确认的那条撤掉：确认条上的目标必须和当前选择一致。
-        setBulkConfirm(null);
+        setBulkConfirm(null)
       }
 
       /**
@@ -3256,25 +3286,24 @@ window.__ModuleLoader__.load({
        * 「没生效」，所以明说它们只是还没被唤醒。
        */
       function summarizeBulk(payload) {
-        const applied = Number.isSafeInteger(payload.applied) ? payload.applied : 0;
-        const saved = Number.isSafeInteger(payload.saved) ? payload.saved : 0;
-        const failed = Number.isSafeInteger(payload.failed) ? payload.failed : 0;
+        const applied = Number.isSafeInteger(payload.applied) ? payload.applied : 0
+        const saved = Number.isSafeInteger(payload.saved) ? payload.saved : 0
+        const failed = Number.isSafeInteger(payload.failed) ? payload.failed : 0
         if (applied === 0 && saved === 0 && failed === 0) {
-          return { parts: [{ text: '没有可应用的对象', warn: false }], note: '' };
+          return { parts: [{ text: '没有可应用的对象', warn: false }], note: '' }
         }
-        const parts = [];
+        const parts = []
         if (applied > 0) {
-          parts.push({ text: '已立即切换 ' + String(applied) + ' 个正在运行的成员', warn: false });
+          parts.push({ text: '已立即切换 ' + String(applied) + ' 个正在运行的成员', warn: false })
         }
         if (saved > 0) {
-          parts.push({ text: '另有 ' + String(saved) + ' 个已记录，唤醒时生效', warn: false });
+          parts.push({ text: '另有 ' + String(saved) + ' 个已记录，唤醒时生效', warn: false })
         }
-        if (failed > 0) parts.push({ text: String(failed) + ' 个改写失败', warn: true });
+        if (failed > 0) parts.push({ text: String(failed) + ' 个改写失败', warn: true })
         return {
           parts,
-          note:
-            applied === 0 && saved > 0 ? '这些成员当前都没在运行，唤醒后就会用新模型' : '',
-        };
+          note: applied === 0 && saved > 0 ? '这些成员当前都没在运行，唤醒后就会用新模型' : '',
+        }
       }
 
       /**
@@ -3283,10 +3312,10 @@ window.__ModuleLoader__.load({
        * 本来就在继承（provider/model 皆空）的成员记成 `route: null`，撤销时正好删除点名。
        */
       function routeSnapshot() {
-        const items = [];
+        const items = []
         for (const member of members) {
-          if (member.name === '' && member.childId === '') continue;
-          const effort = textOf(member.reasoningEffort);
+          if (member.name === '' && member.childId === '') continue
+          const effort = textOf(member.reasoningEffort)
           items.push({
             ...(member.name !== '' ? { name: member.name } : { childId: member.childId }),
             route:
@@ -3297,60 +3326,62 @@ window.__ModuleLoader__.load({
                     model: member.model,
                     ...(effort === '' ? {} : { reasoningEffort: effort }),
                   },
-          });
+          })
         }
-        return items;
+        return items
       }
 
       async function submitBulk(route) {
-        if (bulkBusy) return;
+        if (bulkBusy) return
         // 快照必须在请求**之前**取：响应一回来 members 就已经是新路由了。
-        const snapshot = routeSnapshot();
-        setBulkConfirm(null);
-        setBulkUndo(null);
-        setBulkBusy(true);
-        setBulkError('');
-        setBulkResult(null);
+        const snapshot = routeSnapshot()
+        setBulkConfirm(null)
+        setBulkUndo(null)
+        setBulkBusy(true)
+        setBulkError('')
+        setBulkResult(null)
         const response = await request(BULK_PATH, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ lead, route, scope: 'all' }),
-        });
-        setBulkBusy(false);
-        const payload = response.data;
+        })
+        setBulkBusy(false)
+        const payload = response.data
         if (!(response.ok && isObject(payload) && payload.ok === true)) {
           // 失败不动用户的选择：只把 error 原样放出来。
-          const detail = isObject(payload) ? textOf(payload.error) : '';
-          setBulkError(detail === '' ? '批量应用失败（HTTP ' + String(response.status) + '）' : detail);
-          return;
+          const detail = isObject(payload) ? textOf(payload.error) : ''
+          setBulkError(
+            detail === '' ? '批量应用失败（HTTP ' + String(response.status) + '）' : detail,
+          )
+          return
         }
         if (route === null) {
-          setBulkResult({ parts: [{ text: '已全部恢复继承', warn: false }], note: '' });
+          setBulkResult({ parts: [{ text: '已全部恢复继承', warn: false }], note: '' })
         } else {
-          setBulkResult(summarizeBulk(payload));
+          setBulkResult(summarizeBulk(payload))
         }
         // 5 秒撤销窗口：只有成功才给，失败时「撤销」没有意义。
         if (snapshot.length > 0) {
-          setBulkUndo({ items: snapshot, expiresAt: Date.now() + BULK_UNDO_MS });
+          setBulkUndo({ items: snapshot, expiresAt: Date.now() + BULK_UNDO_MS })
         }
         if (isObject(payload) && Array.isArray(payload.members)) {
-          setMembers(readMemberList(payload.members));
-          setPhase('ready');
-          setExpanded('');
-          return;
+          setMembers(readMemberList(payload.members))
+          setPhase('ready')
+          setExpanded('')
+          return
         }
-        setReloadTick((tick) => tick + 1);
+        setReloadTick((tick) => tick + 1)
       }
 
       /** 点「应用到全部 / 全部恢复继承」先出确认条，不在按钮里直接发请求。 */
       function askBulk(route) {
-        if (bulkBusy) return;
-        if (members.length === 0) return;
-        setBulkError('');
-        setBulkResult(null);
-        setBulkUndo(null);
-        const count = '将影响 ' + String(members.length) + ' 个成员：';
-        const effort = route === null ? '' : textOf(route.reasoningEffort);
+        if (bulkBusy) return
+        if (members.length === 0) return
+        setBulkError('')
+        setBulkResult(null)
+        setBulkUndo(null)
+        const count = '将影响 ' + String(members.length) + ' 个成员：'
+        const effort = route === null ? '' : textOf(route.reasoningEffort)
         setBulkConfirm({
           route,
           text:
@@ -3362,12 +3393,12 @@ window.__ModuleLoader__.load({
                 '/' +
                 route.model +
                 (effort === '' ? '（档位自动）' : ' · 档位 ' + effort),
-        });
+        })
       }
 
       async function confirmBulk() {
-        if (bulkConfirm === null || bulkBusy) return;
-        await submitBulk(bulkConfirm.route);
+        if (bulkConfirm === null || bulkBusy) return
+        await submitBulk(bulkConfirm.route)
       }
 
       /**
@@ -3377,40 +3408,40 @@ window.__ModuleLoader__.load({
        * 宿主每次都要落盘 rules.json，并发写会互相覆盖，慢一点但结果确定。
        */
       async function undoBulk() {
-        if (bulkUndo === null || bulkBusy) return;
-        const items = bulkUndo.items;
-        setBulkUndo(null);
-        setBulkBusy(true);
-        setBulkError('');
-        setBulkResult(null);
-        let restored = 0;
-        let failedCount = 0;
-        let lastMembers = null;
-        let lastSettings = null;
+        if (bulkUndo === null || bulkBusy) return
+        const items = bulkUndo.items
+        setBulkUndo(null)
+        setBulkBusy(true)
+        setBulkError('')
+        setBulkResult(null)
+        let restored = 0
+        let failedCount = 0
+        let lastMembers = null
+        let lastSettings = null
         for (const item of items) {
           const response = await request(MEMBER_SET_PATH, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ ...item, lead }),
-          });
-          const payload = response.data;
+          })
+          const payload = response.data
           if (!(response.ok && isObject(payload) && payload.ok === true)) {
-            failedCount += 1;
-            continue;
+            failedCount += 1
+            continue
           }
-          restored += 1;
-          if (Array.isArray(payload.members)) lastMembers = payload.members;
+          restored += 1
+          if (Array.isArray(payload.members)) lastMembers = payload.members
           if (isObject(payload.settings) && isObject(payload.settings.members)) {
-            lastSettings = payload.settings.members;
+            lastSettings = payload.settings.members
           }
         }
-        setBulkBusy(false);
-        if (lastSettings !== null) setFixedRows(readFixedEntries(lastSettings));
+        setBulkBusy(false)
+        if (lastSettings !== null) setFixedRows(readFixedEntries(lastSettings))
         if (lastMembers !== null) {
-          setMembers(readMemberList(lastMembers));
-          setPhase('ready');
+          setMembers(readMemberList(lastMembers))
+          setPhase('ready')
         } else {
-          setReloadTick((tick) => tick + 1);
+          setReloadTick((tick) => tick + 1)
         }
         setBulkResult({
           parts: [
@@ -3420,32 +3451,32 @@ window.__ModuleLoader__.load({
               : [{ text: String(failedCount) + ' 个撤销失败', warn: true }]),
           ],
           note: '',
-        });
+        })
       }
 
       function bulkRoute() {
-        const provider = bulk.provider;
-        const model = bulk.model;
-        if (provider === '' || model === '') return null;
-        const effort = bulk.effort.trim();
+        const provider = bulk.provider
+        const model = bulk.model
+        if (provider === '' || model === '') return null
+        const effort = bulk.effort.trim()
         return {
           provider,
           model,
           ...(effort === '' ? {} : { reasoningEffort: effort }),
-        };
+        }
       }
 
       /* ── 失败红条：换路由失败必须被看见 ─────────────────────────────── */
 
       /** 失败条目里的人是谁：能对上成员就用名字，只有 childId 就用短 id。 */
       function errorWho(entry) {
-        const childId = textOf(entry.childId);
-        if (childId === '') return '某个成员';
+        const childId = textOf(entry.childId)
+        if (childId === '') return '某个成员'
         for (const member of members) {
-          if (member.childId !== childId) continue;
-          return member.name === '' ? shortId(childId) : member.name;
+          if (member.childId !== childId) continue
+          return member.name === '' ? shortId(childId) : member.name
         }
-        return shortId(childId);
+        return shortId(childId)
       }
 
       /**
@@ -3453,9 +3484,9 @@ window.__ModuleLoader__.load({
        * 只写"失败"等于没说 —— 用户下一步要看的就是这三件事。
        */
       function errorText(entry) {
-        const target = textOf(entry.route);
-        const action = target === '' ? ' 换模型失败：' : ' 换成 ' + target + ' 失败：';
-        return errorWho(entry) + action + textOf(entry.reason);
+        const target = textOf(entry.route)
+        const action = target === '' ? ' 换模型失败：' : ' 换成 ' + target + ' 失败：'
+        return errorWho(entry) + action + textOf(entry.reason)
       }
 
       /**
@@ -3465,10 +3496,10 @@ window.__ModuleLoader__.load({
        * 关掉只是本地状态；只要宿主又记了**更新**的失败，红条会自己回来。
        */
       function renderErrorBar() {
-        if (lastErrors.length === 0) return null;
-        const newest = lastErrors[0];
-        if (newest.time <= errorsHiddenAt) return null;
-        const rest = lastErrors.length - 1;
+        if (lastErrors.length === 0) return null
+        const newest = lastErrors[0]
+        if (newest.time <= errorsHiddenAt) return null
+        const rest = lastErrors.length - 1
         const children = [
           h(
             'div',
@@ -3494,14 +3525,14 @@ window.__ModuleLoader__.load({
                 'aria-label': '收起这条失败提示',
                 title: '关闭（不影响配置）',
                 onClick: () => {
-                  setErrorsOpen(false);
-                  setErrorsHiddenAt(newest.time);
+                  setErrorsOpen(false)
+                  setErrorsHiddenAt(newest.time)
                 },
               },
               closeIcon(),
             ),
           ),
-        ];
+        ]
         if (errorsOpen && rest > 0) {
           children.push(
             h(
@@ -3510,23 +3541,26 @@ window.__ModuleLoader__.load({
               lastErrors.slice(1).map((entry, index) =>
                 h(
                   'li',
-                  { className: 'cmp-errorItem', key: 'err:' + String(index) + ':' + String(entry.time) },
+                  {
+                    className: 'cmp-errorItem',
+                    key: 'err:' + String(index) + ':' + String(entry.time),
+                  },
                   h('span', { className: 'cmp-errorTime' }, clockOf(entry.time)),
                   ' ',
                   errorText(entry),
                 ),
               ),
             ),
-          );
+          )
         }
-        return h('div', { className: 'cmp-errorBar' }, children);
+        return h('div', { className: 'cmp-errorBar' }, children)
       }
 
       function renderBulkBar() {
-        const route = bulkRoute();
-        const canApply = route !== null && !bulkBusy && members.length > 0;
-        const bulkModel = modelOf(routes, bulk.provider, bulk.model);
-        const bulkEfforts = bulkModel === null ? [] : bulkModel.efforts;
+        const route = bulkRoute()
+        const canApply = route !== null && !bulkBusy && members.length > 0
+        const bulkModel = modelOf(routes, bulk.provider, bulk.model)
+        const bulkEfforts = bulkModel === null ? [] : bulkModel.efforts
         return h(
           'div',
           { className: 'cmp-section' },
@@ -3556,12 +3590,12 @@ window.__ModuleLoader__.load({
                 testId: 'provider-select',
                 disabled: bulkBusy,
                 onChange: (value) => {
-                  const models = modelsOf(routes, value);
+                  const models = modelsOf(routes, value)
                   patchBulk({
                     provider: value,
                     model: models.length > 0 ? models[0].id : '',
                     effort: '',
-                  });
+                  })
                 },
               }),
             ),
@@ -3587,7 +3621,10 @@ window.__ModuleLoader__.load({
               h(ModelSelect, {
                 /* 哨兵折算同规则行：ModelSelect 丢空串选项，「自动」落盘必须是空串。 */
                 value: effortSelectValue(bulk.effort),
-                options: effortChoices(bulkEfforts, bulkModel === null ? '' : bulkModel.defaultEffort),
+                options: effortChoices(
+                  bulkEfforts,
+                  bulkModel === null ? '' : bulkModel.defaultEffort,
+                ),
                 placeholder: '自动（由适配器挑）',
                 emptyHint: bulkEfforts.length === 0 ? '该模型不声明档位' : '没有可选项',
                 ariaLabel: '批量的推理档位',
@@ -3606,9 +3643,9 @@ window.__ModuleLoader__.load({
                   className: 'cmp-btn',
                   disabled: !canApply,
                   onClick: () => {
-                    const picked = bulkRoute();
-                    if (picked === null) return;
-                    askBulk(picked);
+                    const picked = bulkRoute()
+                    if (picked === null) return
+                    askBulk(picked)
                   },
                 },
                 bulkBusy ? '应用中…' : '应用到全部',
@@ -3620,7 +3657,7 @@ window.__ModuleLoader__.load({
                   className: 'cmp-btn',
                   disabled: bulkBusy || members.length === 0,
                   onClick: () => {
-                    askBulk(null);
+                    askBulk(null)
                   },
                 },
                 '全部恢复继承',
@@ -3644,7 +3681,7 @@ window.__ModuleLoader__.load({
                     className: 'cmp-btn cmp-btnPrimary',
                     disabled: bulkBusy,
                     onClick: () => {
-                      void confirmBulk();
+                      void confirmBulk()
                     },
                   },
                   '确认应用',
@@ -3678,7 +3715,7 @@ window.__ModuleLoader__.load({
                     className: 'cmp-btn',
                     disabled: bulkBusy,
                     onClick: () => {
-                      void undoBulk();
+                      void undoBulk()
                     },
                   },
                   '撤销',
@@ -3695,7 +3732,10 @@ window.__ModuleLoader__.load({
                 bulkResult.parts.map((part, index) =>
                   h(
                     'span',
-                    { key: 'bulkpart:' + String(index), className: part.warn ? 'cmp-bulkWarn' : undefined },
+                    {
+                      key: 'bulkpart:' + String(index),
+                      className: part.warn ? 'cmp-bulkWarn' : undefined,
+                    },
                     (index === 0 ? '' : '；') + part.text,
                   ),
                 ),
@@ -3703,15 +3743,15 @@ window.__ModuleLoader__.load({
           bulkResult === null || bulkResult.note === ''
             ? null
             : h('p', { className: 'cmp-bulkNote', role: 'status' }, bulkResult.note),
-        );
+        )
       }
 
       function renderCreateForm() {
-        const invalid = nameInvalid();
-        const disabled = createDisabled();
-        const fields = [];
+        const invalid = nameInvalid()
+        const disabled = createDisabled()
+        const fields = []
         /* 档位下拉的可选值来自「当前选中的那个模型」，所以先解一次。 */
-        const formModel = modelOf(routes, form.provider, form.model);
+        const formModel = modelOf(routes, form.provider, form.model)
 
         if (kind === 'teammate') {
           fields.push(
@@ -3737,7 +3777,7 @@ window.__ModuleLoader__.load({
                   )
                 : null,
             ),
-          );
+          )
         }
 
         fields.push(
@@ -3785,12 +3825,12 @@ window.__ModuleLoader__.load({
                 testId: 'provider-select',
                 disabled: creating,
                 onChange: (value) => {
-                  const models = modelsOf(routes, value);
+                  const models = modelsOf(routes, value)
                   patchForm({
                     provider: value,
                     model: models.length > 0 ? models[0].id : '',
                     effort: '',
-                  });
+                  })
                 },
               }),
             ),
@@ -3820,7 +3860,10 @@ window.__ModuleLoader__.load({
                   formModel === null ? '' : formModel.defaultEffort,
                 ),
                 placeholder: '自动（由适配器挑）',
-                emptyHint: formModel === null || formModel.efforts.length === 0 ? '该模型不声明档位' : '没有可选项',
+                emptyHint:
+                  formModel === null || formModel.efforts.length === 0
+                    ? '该模型不声明档位'
+                    : '没有可选项',
                 ariaLabel: '新成员的推理档位',
                 testId: 'effort-select',
                 disabled: creating || formModel === null || formModel.efforts.length === 0,
@@ -3846,7 +3889,7 @@ window.__ModuleLoader__.load({
                 className: 'cmp-btn cmp-btnPrimary',
                 disabled,
                 onClick: () => {
-                  void create();
+                  void create()
                 },
               },
               creating ? '创建中…' : '创建',
@@ -3859,7 +3902,7 @@ window.__ModuleLoader__.load({
                 : '子智能体只跑这一件任务，结果回给主 Agent',
             ),
           ),
-        );
+        )
 
         return h(
           'div',
@@ -3904,7 +3947,7 @@ window.__ModuleLoader__.load({
               )
             : null,
           createOpen ? h('div', { className: 'cmp-createBody' }, fields) : null,
-        );
+        )
       }
 
       /**
@@ -3918,13 +3961,13 @@ window.__ModuleLoader__.load({
        * 的两个折叠区长得一样，不用再记一套样式。
        */
       function renderPins() {
-        const count = fixedRows.length;
-        const busyAny = pinsBusy !== '';
+        const count = fixedRows.length
+        const busyAny = pinsBusy !== ''
         const rows = fixedRows.map((row) => {
-          const effortText = textOf(row.reasoningEffort);
+          const effortText = textOf(row.reasoningEffort)
           const modelText = row.valid
             ? row.provider + '/' + row.model + (effortText === '' ? '' : ' · ' + effortText)
-            : '值不是合法路由';
+            : '值不是合法路由'
           return h(
             'div',
             { className: 'cmp-pinRow', key: 'pin:' + row.key },
@@ -3951,13 +3994,13 @@ window.__ModuleLoader__.load({
                 className: 'cmp-btn cmp-pinBtn',
                 disabled: busyAny || busy !== '',
                 onClick: () => {
-                  void clearPinned(row.key);
+                  void clearPinned(row.key)
                 },
               },
               pinsBusy === row.key ? '恢复中…' : '恢复继承',
             ),
-          );
-        });
+          )
+        })
 
         return h(
           'div',
@@ -3972,8 +4015,8 @@ window.__ModuleLoader__.load({
                 className: 'cmp-createHead',
                 'aria-expanded': pinsOpen,
                 onClick: () => {
-                  setPinsConfirm(false);
-                  setPinsOpen(!pinsOpen);
+                  setPinsConfirm(false)
+                  setPinsOpen(!pinsOpen)
                 },
               },
               caretIcon(pinsOpen),
@@ -4008,7 +4051,9 @@ window.__ModuleLoader__.load({
                       h(
                         'span',
                         { className: 'cmp-bulkResult cmp-bulkWarn' },
-                        '将清空全部 ' + String(count) + ' 条点名，这些成员之后都会跟随规则或继承主 Agent。',
+                        '将清空全部 ' +
+                          String(count) +
+                          ' 条点名，这些成员之后都会跟随规则或继承主 Agent。',
                       ),
                       h(
                         'button',
@@ -4017,7 +4062,7 @@ window.__ModuleLoader__.load({
                           className: 'cmp-btn cmp-btnPrimary',
                           disabled: busyAny || busy !== '',
                           onClick: () => {
-                            void clearAllPinned();
+                            void clearAllPinned()
                           },
                         },
                         '确认清空',
@@ -4039,11 +4084,11 @@ window.__ModuleLoader__.load({
                   : h('div', { className: 'cmp-list' }, rows),
               )
             : null,
-        );
+        )
       }
 
       function renderEditor(member, key) {
-        const draftModel = modelOf(routes, draft.provider, draft.model);
+        const draftModel = modelOf(routes, draft.provider, draft.model)
         return h(
           'div',
           { className: 'cmp-editor' },
@@ -4064,12 +4109,12 @@ window.__ModuleLoader__.load({
                 testId: 'provider-select',
                 disabled: busy === key,
                 onChange: (value) => {
-                  const models = modelsOf(routes, value);
+                  const models = modelsOf(routes, value)
                   patchDraft({
                     provider: value,
                     model: models.length > 0 ? models[0].id : '',
                     effort: '',
-                  });
+                  })
                 },
               }),
             ),
@@ -4100,7 +4145,9 @@ window.__ModuleLoader__.load({
                 ),
                 placeholder: '自动（由适配器挑）',
                 emptyHint:
-                  draftModel === null || draftModel.efforts.length === 0 ? '该模型不声明档位' : '没有可选项',
+                  draftModel === null || draftModel.efforts.length === 0
+                    ? '该模型不声明档位'
+                    : '没有可选项',
                 ariaLabel: '推理档位',
                 testId: 'effort-select',
                 disabled: busy === key || draftModel === null || draftModel.efforts.length === 0,
@@ -4118,7 +4165,7 @@ window.__ModuleLoader__.load({
                 className: 'cmp-btn cmp-btnPrimary',
                 disabled: busy === key || draft.provider === '' || draft.model === '',
                 onClick: () => {
-                  void submit(member);
+                  void submit(member)
                 },
               },
               busy === key ? '应用中…' : '应用',
@@ -4131,21 +4178,21 @@ window.__ModuleLoader__.load({
                     className: 'cmp-btn',
                     disabled: busy === key,
                     onClick: () => {
-                      void clearRoute(member);
+                      void clearRoute(member)
                     },
                   },
                   '恢复继承',
                 )
               : null,
           ),
-        );
+        )
       }
 
       const rows = members.map((member) => {
-        const key = memberKey(member);
-        const isOpen = expanded === key;
-        const effort = member.reasoningEffort;
-        const status = memberStatus(member);
+        const key = memberKey(member)
+        const isOpen = expanded === key
+        const effort = member.reasoningEffort
+        const status = memberStatus(member)
         return h(
           'div',
           { className: 'cmp-row', key },
@@ -4180,22 +4227,17 @@ window.__ModuleLoader__.load({
             ),
           ),
           isOpen ? renderEditor(member, key) : null,
-        );
-      });
+        )
+      })
 
-      let body = null;
+      let body
       if (phase === 'idle' || phase === 'loading') {
-        body = h('div', { className: 'cmp-empty' }, '加载中…');
+        body = h('div', { className: 'cmp-empty' }, '加载中…')
       } else if (phase === 'error') {
         body = h(
           'div',
           null,
-          h(
-            'p',
-            { className: 'cmp-notice cmp-noticeErr' },
-            errGlyph(),
-            h('span', null, loadError),
-          ),
+          h('p', { className: 'cmp-notice cmp-noticeErr' }, errGlyph(), h('span', null, loadError)),
           h(
             'div',
             { className: 'cmp-actions' },
@@ -4209,7 +4251,7 @@ window.__ModuleLoader__.load({
               '重新加载',
             ),
           ),
-        );
+        )
       } else if (members.length === 0) {
         body = h(
           'div',
@@ -4220,7 +4262,7 @@ window.__ModuleLoader__.load({
             { className: 'cmp-guide' },
             '用上面的表单建一个；也可以直接在对话里让主 Agent 派活，派出来的成员会自动出现在这里。',
           ),
-        );
+        )
       } else {
         /* 成员列表单独成区，标题写清「有多少个」与「点一行就换」，
            否则它和上面的批量设置挤在一起，看不出这两块是不同层级的操作。 */
@@ -4231,14 +4273,10 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'cmp-sectionHead' },
             h('span', { className: 'cmp-sectionTitle' }, '成员'),
-            h(
-              'span',
-              { className: 'cmp-sectionNote' },
-              `${members.length} 个，点一行就换`,
-            ),
+            h('span', { className: 'cmp-sectionNote' }, `${members.length} 个，点一行就换`),
           ),
           h('div', { className: 'cmp-list' }, rows),
-        );
+        )
       }
 
       const anchorStyle =
@@ -4256,7 +4294,7 @@ window.__ModuleLoader__.load({
               left: String(anchor.left) + 'px',
               width: String(anchor.width) + 'px',
               maxHeight: String(anchor.maxHeight) + 'px',
-            };
+            }
 
       return h(
         'div',
@@ -4273,8 +4311,8 @@ window.__ModuleLoader__.load({
             'aria-haspopup': 'dialog',
             'aria-expanded': open,
             onClick: () => {
-              setNotice(null);
-              setOpen(!open);
+              setNotice(null)
+              setOpen(!open)
             },
           },
           slidersIcon(),
@@ -4326,7 +4364,9 @@ window.__ModuleLoader__.load({
                       'p',
                       {
                         className:
-                          notice.kind === 'ok' ? 'cmp-notice cmp-noticeOk' : 'cmp-notice cmp-noticeErr',
+                          notice.kind === 'ok'
+                            ? 'cmp-notice cmp-noticeOk'
+                            : 'cmp-notice cmp-noticeErr',
                         role: 'status',
                       },
                       notice.kind === 'ok' ? okGlyph() : errGlyph(),
@@ -4370,7 +4410,7 @@ window.__ModuleLoader__.load({
                           testId: 'session-default-select',
                           disabled: busy === 'session',
                           onChange: (value) => {
-                            void chooseSessionDefault(value);
+                            void chooseSessionDefault(value)
                           },
                         }),
                       ),
@@ -4389,7 +4429,7 @@ window.__ModuleLoader__.load({
               ),
             )
           : null,
-      );
+      )
     }
 
     /* ── 挂载 ─────────────────────────────────────────────────────────────── */
@@ -4409,45 +4449,45 @@ window.__ModuleLoader__.load({
      * 一个浮层把整个插槽注册带崩。
      */
     function apply(ctx) {
-      const slots = ctx === null || ctx === undefined ? undefined : ctx.slots;
+      const slots = ctx === null || ctx === undefined ? undefined : ctx.slots
       if (
         slots === undefined ||
         slots === null ||
         typeof slots.inject !== 'function' ||
         typeof slots.register !== 'function'
       ) {
-        return () => {};
+        return () => {}
       }
       const disposeCard = slots.inject(SLOT_NAME, () =>
         slots.register({ name: SLOT_NAME, key: SLOT_KEY }, Panel),
-      );
+      )
       const disposePicker = slots.inject(HEADER_SLOT, () =>
         slots.register({ name: HEADER_SLOT, id: PICKER_ID, order: 15 }, PickerAction),
-      );
-      let disposeToast = () => {};
+      )
+      let disposeToast = () => {}
       try {
         disposeToast = slots.inject(TOAST_SLOT, () =>
           slots.register({ name: TOAST_SLOT, id: TOAST_ID, order: 90 }, ToastLayer),
-        );
+        )
       } catch (error) {
         try {
           if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-            console.warn('[dsh-switchboard] toast 层未注册（shell.overlay 不可用）：', error);
+            console.warn('[dsh-switchboard] toast 层未注册（shell.overlay 不可用）：', error)
           }
         } catch {
           /* 日志失败也不许再抛 */
         }
       }
       return () => {
-        if (typeof disposeCard === 'function') disposeCard();
-        if (typeof disposePicker === 'function') disposePicker();
-        if (typeof disposeToast === 'function') disposeToast();
-        disposeToasts();
-      };
+        if (typeof disposeCard === 'function') disposeCard()
+        if (typeof disposePicker === 'function') disposePicker()
+        if (typeof disposeToast === 'function') disposeToast()
+        disposeToasts()
+      }
     }
 
-    exports.inject = ['slots'];
-    exports.apply = apply;
-    return module.exports;
+    exports.inject = ['slots']
+    exports.apply = apply
+    return module.exports
   },
-});
+})
