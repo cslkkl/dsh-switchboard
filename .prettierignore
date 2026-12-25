@@ -1,0 +1,5 @@
+# prettier 不该碰的东西（与 .pre-commit-config.yaml 的 exclude 保持一致）
+node_modules/
+.probe/
+.agents/notes/research/
+package-lock.json

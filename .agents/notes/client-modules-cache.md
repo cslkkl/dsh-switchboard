@@ -17,12 +17,12 @@
 
 症状对照片：
 
-| 观察点 | 现象 |
-|---|---|
-| `/plugins/??` 清单 | 无本包 |
-| `window.__DSH_BOOT__.entries` | 无本包（数量比预期少 1） |
-| `/plugins/dsh-child-model/client.js` | 404 |
-| 宿主 HTTP 端点 | 200，功能正常 |
+| 观察点                               | 现象                     |
+| ------------------------------------ | ------------------------ |
+| `/plugins/??` 清单                   | 无本包                   |
+| `window.__DSH_BOOT__.entries`        | 无本包（数量比预期少 1） |
+| `/plugins/dsh-child-model/client.js` | 404                      |
+| 宿主 HTTP 端点                       | 200，功能正常            |
 
 ## 支撑的决策
 

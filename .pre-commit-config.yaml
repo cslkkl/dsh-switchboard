@@ -1,0 +1,33 @@
+# 本地提交钩子：只跑「秒级」检查，能自动修的直接修。
+#
+# 用 `npx --no-install` 而不是 `npx`：只用项目本地 node_modules 里的
+# prettier / eslint，不联网下载。
+#
+# 设计取舍：
+#   - 只跑格式化与 lint（秒级）。lint / format 的完整检查已写进 check.yml 的 CI。
+#   - 自动修复（--write / --fix）会让文件在工作树里变化，需要重新 git add。
+#
+# 启用（每个 clone 执行一次）：
+#   pre-commit install
+# 全量跑一次：
+#   pre-commit run --all-files
+# 临时跳过：
+#   git commit --no-verify
+repos:
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier --write
+        entry: npx --no-install prettier --write
+        language: system
+        files: \.(js|mjs|cjs|json|md|yml|yaml)$
+        exclude: ^(node_modules/|\.probe/|\.agents/notes/research/|package-lock\.json$)
+        require_serial: true
+
+      - id: eslint
+        name: eslint --fix
+        entry: npx --no-install eslint --fix
+        language: system
+        files: \.(js|mjs|cjs)$
+        exclude: ^(node_modules/|\.probe/|\.agents/notes/research/|eslint\.config\.js$)
+        require_serial: true
