@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/brand/icon.png" alt="dsh-switchboard" width="88" height="88">
+
 # dsh-switchboard
 
 **给 DeepSeek Harness 的每个子智能体和队友，接通各自的模型**
@@ -16,6 +18,8 @@
 </div>
 
 <div align="center">
+
+<img src="docs/brand/hero.webp" alt="dsh-switchboard — 把任务路由给不同专长的模型（意象插画）" width="100%">
 
 ![成员模型面板](docs/member-panel.png)
 
