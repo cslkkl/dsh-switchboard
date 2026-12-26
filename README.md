@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/icon.png" alt="dsh-switchboard — 深墨蓝主节点分出三色线路" width="96" height="96">
+</p>
+
 <div align="center">
 
 # dsh-switchboard
